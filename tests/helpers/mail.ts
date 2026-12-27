@@ -1,5 +1,5 @@
 /** Mail captured by the mocked mailer (see setup.ts). */
-export type SentMail = { kind: "otp"; to: string; code: string } | { kind: "exists"; to: string };
+export type SentMail = { kind: "otp"; to: string; code: string; purpose?: "sign_up" | "sign_in" } | { kind: "exists"; to: string };
 export const sentMail: SentMail[] = [];
 /** Milliseconds the fake SMTP server takes to accept a message. */
 export const mailControl: { delayMs: number; failWith: string | null } = { delayMs: 0, failWith: null };

@@ -1,6 +1,7 @@
 import "server-only";
 import { sendAccountExistsEmail, sendOtpEmail } from "@/lib/server/auth/mailer";
 import { issueOtp, OTP_TTL_MS } from "@/lib/server/auth/otp";
+import type { OtpPurpose } from "@/lib/server/auth/email-templates";
 import { errorFields, type Logger } from "@/lib/server/log";
 
 type Kind = "otp" | "account_exists";
@@ -23,10 +24,10 @@ async function deliver(log: Logger, kind: Kind, email: string, send: () => Promi
  * and emails it. Runs in the background after the response, so every step is
  * logged with the request id of the call that started it.
  */
-export async function sendConfirmationCode(log: Logger, owner: { id: string; email: string }): Promise<boolean> {
+export async function sendConfirmationCode(log: Logger, owner: { id: string; email: string }, purpose: OtpPurpose = "sign_up"): Promise<boolean> {
   const code = await issueOtp(owner.id);
-  log.info("auth.otp.issued", { ownerId: owner.id, email: owner.email, expiresInSec: OTP_TTL_MS / 1000 });
-  return deliver(log, "otp", owner.email, () => sendOtpEmail(owner.email, code));
+  log.info("auth.otp.issued", { ownerId: owner.id, email: owner.email, purpose, expiresInSec: OTP_TTL_MS / 1000 });
+  return deliver(log, "otp", owner.email, () => sendOtpEmail(owner.email, code, purpose));
 }
 
 /** Tells the holder of a confirmed account that someone tried to sign up with their address. */

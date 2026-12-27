@@ -1,6 +1,6 @@
 import "server-only";
 import nodemailer, { type Transporter } from "nodemailer";
-import { renderAccountExistsEmail, renderOtpEmail } from "@/lib/server/auth/email-templates";
+import { renderAccountExistsEmail, renderOtpEmail, type OtpPurpose } from "@/lib/server/auth/email-templates";
 import { OTP_TTL_MS } from "@/lib/server/auth/otp";
 
 /**
@@ -48,8 +48,8 @@ export async function sendMail(message: { to: string; subject: string; text: str
 
 export const smtpConfigured = configured;
 
-export function sendOtpEmail(to: string, code: string): Promise<SendResult> {
-  return sendMail({ to, ...renderOtpEmail({ code, ttlMinutes: OTP_TTL_MS / 60_000 }) });
+export function sendOtpEmail(to: string, code: string, purpose: OtpPurpose = "sign_up"): Promise<SendResult> {
+  return sendMail({ to, ...renderOtpEmail({ code, ttlMinutes: OTP_TTL_MS / 60_000, purpose }) });
 }
 
 /** Sent instead of a code when someone signs up with an address that already has an account. */

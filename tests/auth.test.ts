@@ -121,7 +121,7 @@ describe("login", () => {
     expect(right.headers.getSetCookie()).toHaveLength(0);
     expect(await prisma.refreshToken.count()).toBe(0);
     await flushBackground();
-    expect(sentMail).toEqual([{ kind: "otp", to: EMAIL, code: expect.stringMatching(/^\d{6}$/) }]); // the wrong password sent nothing
+    expect(sentMail).toEqual([{ kind: "otp", to: EMAIL, code: expect.stringMatching(/^\d{6}$/), purpose: "sign_up" }]); // the wrong password sent nothing
   });
 });
 

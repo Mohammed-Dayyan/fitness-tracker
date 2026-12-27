@@ -56,12 +56,34 @@ ${opts.body}
 </table></td></tr></table></body></html>`;
 }
 
-export function renderOtpEmail(opts: { code: string; ttlMinutes: number }): RenderedEmail {
+/** Wording for the two reasons a code is sent: creating an account, or signing in to one. */
+const OTP_COPY = {
+  sign_up: {
+    title: "Confirm your email",
+    lead: "Enter this code to finish creating your account.",
+    textLead: "Your confirmation code is:",
+    subject: "confirmation code",
+    ignore: "Didn't sign up? Ignore this email. Nothing happens unless the code is entered, and an unconfirmed sign-up is removed on its own after a day. Never share this code with anyone.",
+    footer: "Sent by Fitness Tracker because this address was used to sign up.<br>If that wasn&#39;t you, no action is needed.",
+  },
+  sign_in: {
+    title: "Your sign-in code",
+    lead: "Enter this code to sign in.",
+    textLead: "Your sign-in code is:",
+    subject: "sign-in code",
+    ignore: "Didn't try to sign in? Ignore this email. Nobody can sign in without this code. Never share it with anyone.",
+    footer: "Sent by Fitness Tracker because someone asked to sign in with this address.<br>If that wasn&#39;t you, no action is needed.",
+  },
+} as const;
+export type OtpPurpose = keyof typeof OTP_COPY;
+
+export function renderOtpEmail(opts: { code: string; ttlMinutes: number; purpose?: OtpPurpose }): RenderedEmail {
+  const copy = OTP_COPY[opts.purpose ?? "sign_up"];
   const code = escapeHtml(opts.code);
   const minutes = `${opts.ttlMinutes} minutes`;
   const body = `
-<h1 style="margin:0;font-family:${SANS};font-size:24px;line-height:1.25;font-weight:700;letter-spacing:-0.3px;color:${C.ink}">Confirm your email</h1>
-<p style="margin:10px 0 24px;font-size:15px;line-height:1.6;color:${C.ink2}">Enter this code to finish creating your account.</p>
+<h1 style="margin:0;font-family:${SANS};font-size:24px;line-height:1.25;font-weight:700;letter-spacing:-0.3px;color:${C.ink}">${copy.title}</h1>
+<p style="margin:10px 0 24px;font-size:15px;line-height:1.6;color:${C.ink2}">${copy.lead}</p>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
 <td align="center" style="background:${C.paper};border:1px solid ${C.line};border-radius:14px;padding:20px 8px">
 <div style="font-family:${MONO};font-size:40px;line-height:1.1;font-weight:700;color:${C.ink};letter-spacing:12px;padding-left:12px;-webkit-user-select:all;user-select:all">${code}</div>
@@ -71,26 +93,15 @@ export function renderOtpEmail(opts: { code: string; ttlMinutes: number }): Rend
 <td style="background:${C.paper};border-radius:999px;padding:7px 14px;font-size:13px;font-weight:600;color:${C.ink2}">Expires in ${minutes}</td>
 </tr></table>
 <hr style="border:0;border-top:1px solid ${C.line};margin:28px 0 20px">
-<p style="margin:0;font-size:13px;line-height:1.6;color:${C.muted}">Didn&#39;t sign up? Ignore this email. Nothing happens unless the code is entered, and an unconfirmed sign-up is removed on its own after a day. Never share this code with anyone.</p>`;
+<p style="margin:0;font-size:13px;line-height:1.6;color:${C.muted}">${escapeHtml(copy.ignore)}</p>`;
   return {
-    subject: `${opts.code} is your Fitness Tracker confirmation code`,
-    text: [
-      "Fitness Tracker",
-      "",
-      "Confirm your email",
-      "Your confirmation code is:",
-      "",
-      opts.code,
-      "",
-      `It expires in ${minutes}.`,
-      "",
-      "Didn't sign up? Ignore this email. Nothing happens unless the code is entered, and an unconfirmed sign-up is removed on its own after a day. Never share this code with anyone.",
-    ].join("\n"),
+    subject: `${opts.code} is your Fitness Tracker ${copy.subject}`,
+    text: ["Fitness Tracker", "", copy.title, copy.textLead, "", opts.code, "", `It expires in ${minutes}.`, "", copy.ignore].join("\n"),
     html: layout({
       preheader: `Your code is ${opts.code}. It expires in ${minutes}.`,
-      title: "Confirm your email",
+      title: copy.title,
       body,
-      footer: "Sent by Fitness Tracker because this address was used to sign up.<br>If that wasn&#39;t you, no action is needed.",
+      footer: copy.footer,
     }),
   };
 }

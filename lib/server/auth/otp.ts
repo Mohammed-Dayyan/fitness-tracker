@@ -48,13 +48,15 @@ export type OtpResult =
   | {
       ok: false;
       /** Internal only (logs). The caller must show the same message for every reason. */
-      reason: "unknown_email" | "no_code" | "already_confirmed" | "expired" | "burned" | "wrong";
+      reason: "unknown_email" | "no_code" | "expired" | "burned" | "wrong";
       ownerId?: string;
       attemptsUsed?: number;
     };
 
 /**
- * Checks a code for an address and, if right, marks the address confirmed.
+ * Checks a code for an address and, if right, marks the address confirmed (if
+ * it wasn't already). The same check signs in an existing account: an emailed
+ * code is the passwordless way in.
  * Every kind of failure is reported with a reason for the logs, but the caller
  * must answer all of them identically.
  *
@@ -70,7 +72,6 @@ export async function checkOtp(email: string, code: string): Promise<OtpResult> 
   // Same work for an unknown address, so timing does not give it away.
   const expected = hashOtp(owner?.id ?? "none", code);
   if (!owner) return { ok: false, reason: "unknown_email" };
-  if (owner.emailVerifiedAt) return { ok: false, reason: "already_confirmed", ownerId: owner.id };
   if (!otp) return { ok: false, reason: "no_code", ownerId: owner.id };
 
   const now = new Date();
@@ -96,7 +97,7 @@ export async function checkOtp(email: string, code: string): Promise<OtpResult> 
     // Single use: only one of two parallel correct submissions wins.
     const { count: used } = await tx.emailOtp.deleteMany({ where: { id: otp.id } });
     if (used !== 1) return false;
-    await tx.owner.update({ where: { id: owner.id }, data: { emailVerifiedAt: now } });
+    if (!owner.emailVerifiedAt) await tx.owner.update({ where: { id: owner.id }, data: { emailVerifiedAt: now } });
     return true;
   });
   return confirmed ? { ok: true, ownerId: owner.id } : { ok: false, reason: "no_code", ownerId: owner.id };
