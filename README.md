@@ -7,7 +7,7 @@ then derives every total, verdict and chart from the stored records.
 
 **Stack:** Next.js 16 (App Router, Cache Components), TypeScript, PostgreSQL,
 Prisma 7, Zod, Recharts, Tailwind CSS 4. Authentication is built in: passwordless sign-up and
-sign-in by 6-digit emailed code (SMTP), optional Argon2id passwords, short-lived JWT access tokens and
+sign-in by 6-digit emailed code (SMTP), optional Sign in with Google (OIDC + PKCE), optional Argon2id passwords, short-lived JWT access tokens and
 rotating refresh tokens in HttpOnly cookies. Supabase Auth is not used.
 
 ## Quick start (local)

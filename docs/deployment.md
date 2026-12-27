@@ -214,6 +214,7 @@ the Data API roles from reading the tables.
 | `APP_ORIGIN` | `https://<your-production-domain>` (optional; recommended once you have one fixed domain) |
 | `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_AI_TOKEN` | Cloudflare account ID and an API token with only **Workers AI - Read** and **Workers AI - Edit**. Optional: without them, typed meals are read by the built-in rules only |
 | `AI_MODEL` | Workers AI model (optional; default `@cf/qwen/qwen3-30b-a3b-fp8`) |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Optional: turns on **Continue with Google** (see [authentication](authentication.md#setting-up-the-google-client)). Requires `APP_ORIGIN` |
 | `DEMO_AI`, `DEMO_MAX_PER_15MIN` | Home-page demo: `off` makes it rules-only; the cap limits demo requests across all visitors per 15 minutes (default 300) |
 
 Don't set `NODE_ENV`; Vercel sets it to `production`, which turns on secure

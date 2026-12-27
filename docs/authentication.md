@@ -55,6 +55,40 @@ Accounts that have a password can still use it: **Sign in with a password
 instead** opens `/login?with=password`. An emailed code also works for them; it
 changes nothing about the account.
 
+## Signing in with Google
+
+When `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are set, `/login` and
+`/register` show **Continue with Google** above the email form. Without them the
+button is hidden and the Google routes answer 404.
+
+- The flow is OpenID Connect with PKCE (S256), a random `state` (checked on the
+  way back, so nobody can sign you into their account) and a `nonce` (checked in
+  the ID token). They travel in a 10-minute HttpOnly cookie scoped to
+  `/api/auth/google`.
+- The ID token is verified against Google's published keys: signature, issuer,
+  audience (your client ID) and expiry. Only emails Google marks as verified are
+  accepted.
+- Which account: the one already linked to that Google account; otherwise the
+  account with the same email, which gets linked (its password, if any, keeps
+  working; an *unconfirmed* account's password is dropped, because nobody had
+  proven they own that inbox); otherwise a new account with no password, named
+  from the Google profile.
+- Failures return to `/login` with a plain message (cancelled, unverified email,
+  too many attempts, or "didn't work").
+
+### Setting up the Google client
+
+1. Google Cloud Console → **APIs & Services → OAuth consent screen**: app name,
+   support email, scopes `openid`, `email`, `profile`. Publish it (an app in
+   *Testing* only lets listed test users in).
+2. **Credentials → Create credentials → OAuth client ID → Web application.**
+   Authorised redirect URIs:
+   - `http://localhost:3000/api/auth/google/callback` (development)
+   - `https://<your-domain>/api/auth/google/callback` (production; set
+     `APP_ORIGIN` to the same origin)
+3. Put the client ID and secret in `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`
+   (Vercel: Production environment variables).
+
 Timers on the code screen:
 
 | Timer | Value |

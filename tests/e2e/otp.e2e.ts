@@ -109,4 +109,37 @@ describe.skipIf(!chromeAvailable)("the code screen, in a real browser", () => {
     await page.keyboard.type(await readOtp("returning@example.com"));
     await page.waitForURL(`${server.url}/`);
   });
+  it("the Continue with Google button is hidden when Google isn't configured", async () => {
+    const page = await (await newContext()).newPage();
+    await page.goto(`${server.url}/login`, { waitUntil: "networkidle" });
+    await page.locator("#email").waitFor();
+    expect(await page.getByRole("link", { name: "Continue with Google" }).count()).toBe(0);
+    await page.context().close();
+  });
+});
+
+describe.skipIf(!chromeAvailable)("Continue with Google button, in a real browser", () => {
+  let googleServer: Awaited<ReturnType<typeof startServer>>;
+  let gBrowser: Browser;
+  beforeAll(async () => {
+    googleServer = await startServer(3262, { GOOGLE_CLIENT_ID: "e2e.apps.googleusercontent.com", GOOGLE_CLIENT_SECRET: "e2e-secret" });
+    gBrowser = await chromium.launch({ executablePath: CHROME, headless: true });
+  });
+  afterAll(async () => {
+    await gBrowser?.close();
+    googleServer?.stop();
+  });
+
+  it("shows the button on sign-in and sign-up when configured, keeps ?next, and explains a failed attempt", async () => {
+    const page = await (await gBrowser.newContext()).newPage();
+    await page.goto(`${googleServer.url}/login?next=%2Fhistory`, { waitUntil: "networkidle" });
+    const button = page.getByRole("link", { name: "Continue with Google" });
+    expect(await button.getAttribute("href")).toBe("/api/auth/google/start?next=%2Fhistory");
+    await page.goto(`${googleServer.url}/register`, { waitUntil: "networkidle" });
+    await page.getByRole("link", { name: "Continue with Google" }).waitFor();
+    await page.goto(`${googleServer.url}/login?error=google_cancelled`, { waitUntil: "networkidle" });
+    await page.getByText("Google sign-in was cancelled.").waitFor();
+    await page.context().close();
+  });
+
 });
