@@ -22,8 +22,9 @@ model Owner {
   id                String    @id @default(uuid()) @db.Uuid
   // Lowercased, trimmed. The sign-in identifier.
   email             String    @unique
-  // Argon2id hash; the password itself is never stored.
-  passwordHash      String
+  // Argon2id hash; the password itself is never stored. Null for accounts that
+  // sign in with an emailed code (or Google) and never set a password.
+  passwordHash      String?
   passwordChangedAt DateTime?
   // Null until the owner proves they control the address.
   emailVerifiedAt   DateTime?
