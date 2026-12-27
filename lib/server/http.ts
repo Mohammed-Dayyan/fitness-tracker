@@ -47,6 +47,11 @@ export function clientIpKey(req: NextRequest): string {
   return "ip:unknown";
 }
 
+/** This app's public origin for building absolute URLs (APP_ORIGIN, else the request's host). */
+export function appOrigin(req: NextRequest): string | null {
+  return expectedOrigin(req);
+}
+
 function expectedOrigin(req: NextRequest): string | null {
   if (process.env.APP_ORIGIN) return process.env.APP_ORIGIN.replace(/\/+$/, "");
   // Forwarded headers are only believed behind a trusted proxy.
