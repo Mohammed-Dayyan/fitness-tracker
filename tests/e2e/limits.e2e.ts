@@ -26,31 +26,57 @@ function pieces(total: number, build: (padding: string) => string = (p) => `{"sc
 type Reply = { status: number; json: () => Record<string, unknown> };
 
 /** POSTs `chunks` and resolves with the first response. */
-function post(path: string, chunks: Buffer[], headers: Record<string, string> = {}): Promise<Reply> {
+async function post(path: string, chunks: Buffer[], headers: Record<string, string> = {}): Promise<Reply> {
+  // The server may refuse early and close the connection while we are still
+  // uploading. Usually the response arrives first; occasionally our write
+  // fails first (EPIPE/ECONNRESET) and the response is lost with the socket.
+  // That is a transport race, not a server answer, so try once more.
+  try {
+    return await postOnce(path, chunks, headers);
+  } catch (e) {
+    const code = (e as NodeJS.ErrnoException).code;
+    if (code !== "EPIPE" && code !== "ECONNRESET") throw e;
+    return postOnce(path, chunks, headers);
+  }
+}
+
+function postOnce(path: string, chunks: Buffer[], headers: Record<string, string>): Promise<Reply> {
   return new Promise((resolve, reject) => {
     const u = new URL(server.url);
     let settled = false;
+    let status: number | null = null;
+    let data = "";
+    const finish = () => {
+      if (settled || status == null) return;
+      settled = true;
+      const body = data;
+      resolve({ status, json: () => JSON.parse(body) });
+      req.destroy();
+    };
     const req = http.request(
       // agent:false = a new connection each time: the server closes the connection after refusing an oversized upload.
       { host: u.hostname, port: Number(u.port), path, method: "POST", agent: false, headers: { "content-type": "application/json", origin: server.url, cookie, ...headers } },
       (res) => {
-        let data = "";
+        status = res.statusCode!;
         res.on("data", (c) => (data += c));
-        res.on("end", () => {
-          settled = true;
-          resolve({ status: res.statusCode!, json: () => JSON.parse(data) });
-          req.destroy();
-        });
+        res.on("end", finish);
+        res.on("error", finish);
       },
     );
-    // The server may answer 413 and close while we are still uploading: that is expected once we have a reply.
-    req.on("error", (e) => !settled && reject(e));
+    // Once a reply has started, a broken upload is expected: keep the reply.
+    req.on("error", (e) => {
+      if (status != null) finish();
+      else if (!settled) {
+        settled = true;
+        reject(e);
+      }
+    });
     (async () => {
       try {
         for (const c of chunks) if (!req.write(c)) await once(req, "drain");
         req.end();
-      } catch (e) {
-        if (!settled) reject(e);
+      } catch {
+        // Reported through the "error" event above.
       }
     })();
   });
