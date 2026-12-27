@@ -67,7 +67,7 @@ export type SummaryInputs = {
 export async function loadSummaryInputs(ownerId: string, from: string, to: string): Promise<SummaryInputs> {
   const range = { from, to };
   const [foods, workouts, cardio, activity, measurements, notes, targets] = await Promise.all([
-    listRecords(ownerId, "food_entries", range),
+    listRecords(ownerId, "food_entries", range, { logDetails: true }),
     listWorkoutsWithSets(ownerId, range),
     listRecords(ownerId, "cardio_sessions", range),
     listRecords(ownerId, "daily_activity", range),

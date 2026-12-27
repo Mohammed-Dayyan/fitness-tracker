@@ -31,10 +31,6 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
             <BrandMark className="size-5" />
             Fitness Tracker
           </p>
-          <div className="flex items-center gap-1">
-            <ThemeSwitcher compact />
-            <LogoutButton compact />
-          </div>
         </header>
         {/* Mobile: bottom padding = tab bar height + safe area, so the fixed bar
             never covers the end of the page. */}

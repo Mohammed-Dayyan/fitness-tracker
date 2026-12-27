@@ -40,6 +40,7 @@ model Owner {
   dailyActivities  DailyActivity[]
   bodyMeasurements BodyMeasurement[]
   dailyNotes       DailyNote[]
+  foodLogParses    FoodLogParse[]
 
   @@map("owners")
 }
@@ -160,6 +161,15 @@ model FoodEntry {
   source      String?
   estimated   Boolean?
   notes       String?
+  // Set when the entry came from an AI parse (food_log_parses.id, same owner).
+  // Not a foreign key: parse records expire after their retention period
+  // while the entry stays. Only the server ever sets it.
+  parseId     String?   @db.Uuid
+  // The dish-table dish this entry was matched to (lib/server/food/dishes.ts),
+  // so later edits recompute nutrition from the same source.
+  dishId      String?
+  // Set the first time a person changes an AI-made entry after it was saved.
+  editedAt    DateTime?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
@@ -168,6 +178,32 @@ model FoodEntry {
   @@id([ownerId, id])
   @@index([ownerId, date])
   @@map("food_entries")
+}
+
+// One AI parse of a typed meal description: what the person wrote, which model
+// and prompt read it, and what came back (items, dish-table matches and the
+// person's changes before saving). Kept for a limited time (see
+// lib/server/ai/retention.ts) to measure and improve parsing accuracy.
+model FoodLogParse {
+  id            String   @id @default(uuid()) @db.Uuid
+  ownerId       String   @db.Uuid
+  rawText       String
+  model         String
+  promptVersion String
+  // "ok" | "no_food" | "failed"
+  status        String
+  // Validated items as parsed, with dish matches. Never raw model text.
+  items         Json
+  // The items as saved, after the person's review. Null until saved.
+  savedItems    Json?
+  createdAt     DateTime @default(now())
+  savedAt       DateTime?
+
+  owner Owner @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@index([ownerId, createdAt])
+  @@index([createdAt])
+  @@map("food_log_parses")
 }
 
 model WorkoutSession {

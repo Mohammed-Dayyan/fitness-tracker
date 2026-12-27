@@ -200,7 +200,7 @@ the Data API roles from reading the tables.
 1. Import the Git repository in Vercel. The framework preset is **Next.js**.
    Keep the default install command (`npm install`, which generates the
    Prisma client) and build command (`npm run build`).
-2. **Settings → Functions → Region:** choose the region matching your Supabase project.
+2. **Settings → Functions → Region:** choose the region matching your Supabase project. For users in India, Mumbai (`bom1`) with a Supabase project in `ap-south-1` keeps each request about 200 ms faster than a US region.
 3. **Settings → Environment Variables**, scoped to **Production** only:
 
 | Variable | Value |
@@ -212,6 +212,9 @@ the Data API roles from reading the tables.
 | `SESSION_TTL_DAYS` | `30` (optional) |
 | `LOG_LEVEL` | `info` (optional). `debug` for more detail; see [logging](logging.md) |
 | `APP_ORIGIN` | `https://<your-production-domain>` (optional; recommended once you have one fixed domain) |
+| `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_AI_TOKEN` | Cloudflare account ID and an API token with only **Workers AI - Read** and **Workers AI - Edit**. Optional: without them, typed meals are read by the built-in rules only |
+| `AI_MODEL` | Workers AI model (optional; default `@cf/qwen/qwen3-30b-a3b-fp8`) |
+| `DEMO_AI`, `DEMO_MAX_PER_15MIN` | Home-page demo: `off` makes it rules-only; the cap limits demo requests across all visitors per 15 minutes (default 300) |
 
 Don't set `NODE_ENV`; Vercel sets it to `production`, which turns on secure
 cookies and HSTS. Don't add `DIRECT_DATABASE_URL`, `POSTGRES_PASSWORD` or

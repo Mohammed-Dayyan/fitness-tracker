@@ -14,7 +14,7 @@ import { resolveTrendRange } from "@/lib/shared/trend-range";
 import { buildWeightLog } from "@/lib/shared/weight-log";
 import { fmtDateMedium, fmtDateShort, fmtNumber } from "@/lib/shared/format";
 
-export const metadata: Metadata = { title: "Trends" };
+export const metadata: Metadata = { title: "Progress" };
 
 const PRESETS = [
   { key: "7", label: "7 days" },
@@ -50,7 +50,7 @@ async function TrendsView({ searchParams }: { searchParams: PageProps<"/trends">
   return (
     <div className="space-y-6">
       <DayWatcher today={today} msUntilNextDay={ctx.msUntilNextDay} />
-      <PageHeader title="Trends" subtitle={`${fmtDateShort(range.from)} – ${fmtDateShort(range.to)} · ${a.days} days`} />
+      <PageHeader title="Progress" subtitle={`${fmtDateShort(range.from)} – ${fmtDateShort(range.to)} · ${a.days} days`} />
 
       {/* Filters: one row above the charts. */}
       <div className="flex flex-wrap items-center gap-3">

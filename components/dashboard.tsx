@@ -1,3 +1,4 @@
+import { FoodEntryRow } from "@/components/log/food-entry-row";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import {
@@ -162,42 +163,12 @@ export function WhyCard({ verdict }: { verdict: Verdict }) {
   );
 }
 
-const q = (v: unknown, digits = 0) => (typeof v === "number" ? fmtNumber(v, digits) : "?");
-
-function FoodRow({ f, groupTime }: { f: JsonRecord; groupTime: string | null }) {
-  const incomplete = ["calories", "protein_g", "carbs_g", "fat_g", "fiber_g"].some((k) => f[k] == null);
-  const amount = [f.quantity != null ? fmtNumber(f.quantity as number, 1) : null, f.unit, f.weight_basis ? `(${f.weight_basis})` : null]
-    .filter(Boolean)
-    .join(" ");
-  return (
-    <li className="flex items-start justify-between gap-3 py-2">
-      <div className="min-w-0">
-        <p className="flex flex-wrap items-center gap-1.5 text-sm text-ink">
-          <span className="font-medium" data-testid="food-name">{f.name as string}</span>
-          {incomplete && <Badge tone="warning">Needs details</Badge>}
-          {f.estimated === true && <Badge>Est.</Badge>}
-        </p>
-        <p className="text-xs text-ink-2">
-          {[f.time !== groupTime ? (f.time as string | null) : null, amount || null, f.source as string | null].filter(Boolean).join(" · ")}
-          {typeof f.notes === "string" && <span className="block italic">{f.notes}</span>}
-        </p>
-      </div>
-      <div className="shrink-0 text-right">
-        <p className="tabular text-sm font-semibold text-ink">{f.calories == null ? "? kcal" : `${q(f.calories)} kcal`}</p>
-        <p className="tabular text-xs text-ink-2">
-          P {q(f.protein_g)} · C {q(f.carbs_g)} · F {q(f.fat_g)} · Fi {q(f.fiber_g)}
-        </p>
-      </div>
-    </li>
-  );
-}
-
 export function MealTimeline({ meals }: { meals: MealGroup[] }) {
   return (
     <Card title="Meals">
       {meals.length === 0 ? (
         <EmptyState icon={Utensils} title="No food logged">
-          Import food entries from ChatGPT on the <Link href="/data" className="font-medium underline">Data</Link> page.
+          Type what you ate in the box above. Tap any entry later to change or delete it.
         </EmptyState>
       ) : (
         <ol className="relative space-y-5 border-l border-line pl-5">
@@ -212,13 +183,13 @@ export function MealTimeline({ meals }: { meals: MealGroup[] }) {
                 {/* A single entry already shows its own figures right below. */}
                 {m.entries.length > 1 && (
                   <p className="tabular text-xs text-ink-2">
-                    {mealTotal(m, "calories", "kcal")} · P {mealTotal(m, "protein_g", "g")}
+                    {mealTotal(m, "calories", "kcal")} · {mealTotal(m, "protein_g", "g protein")}
                   </p>
                 )}
               </div>
               <ul className="divide-y divide-line">
                 {m.entries.map((f) => (
-                  <FoodRow key={f.id as string} f={f} groupTime={m.time} />
+                  <FoodEntryRow key={f.id as string} entry={f as Parameters<typeof FoodEntryRow>[0]["entry"]} showTime={f.time !== m.time} />
                 ))}
               </ul>
             </li>

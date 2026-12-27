@@ -1,6 +1,39 @@
 # User guide
 
-## The workflow
+## Logging food by typing
+
+The quickest way to log a meal: on **Today**, type what you ate in the box
+(or tap **Log** in the bottom bar), the way you'd say it, for example
+`2 roti, dal, half katori rice and chai for lunch` or `do roti aur ek katori dal`.
+
+1. Select **Count it**. The app lists each food with an amount, a unit and its
+   calories and protein. Nothing is saved yet.
+2. **Check the list.** Change amounts with **−** and **+**, pick another unit,
+   tap a dish name to switch to a similar dish, or remove an item (**Put back**
+   undoes that). Items marked **check the portion** are guesses worth a look.
+   **Edit text** goes back to what you typed.
+3. Select **Save**. A message confirms it with an **Undo** button.
+
+Later, tap any entry in **Meals** to change its amount, unit or meal, or to
+delete it.
+
+**Where the numbers come from.** Each food is matched to the app's dish table
+(typical home recipes, per katori, piece, glass and so on), so the same dish
+gives the same numbers every time. Foods the table doesn't know get an AI
+estimate. Both are marked **Estimated** until the dish has been checked
+against a reference source; totals that include them show `≈`. Unknown
+values stay unknown (never 0).
+
+**Limits.** Up to 500 characters and 15 items per description. Simple lines
+are read by built-in rules; anything else goes to the AI model (Cloudflare
+Workers AI), which receives only the text you typed, never your name or email.
+What you typed is kept with the parse for 90 days to measure accuracy, then
+deleted. If you change an AI-made entry after saving, the change is recorded
+on the entry (shown as "changed by you" when you open it).
+
+The JSON workflow below still works for logging from any AI assistant.
+
+## Logging with ChatGPT and JSON
 
 1. **Start a ChatGPT conversation with context.** In the tracker, go to
    **Data → Copy context** and paste it as your first message. ChatGPT then

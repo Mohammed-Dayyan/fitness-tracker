@@ -45,7 +45,7 @@ beforeEach(async () => {
   mailControl.failWith = null;
   await prisma.$executeRawUnsafe(
     `TRUNCATE TABLE owners, refresh_tokens, email_otps, login_attempts, profiles, target_sets, food_entries, workout_sessions,
-     exercise_sets, cardio_sessions, daily_activity, body_measurements, daily_notes RESTART IDENTITY CASCADE`,
+     exercise_sets, cardio_sessions, daily_activity, body_measurements, daily_notes, food_log_parses RESTART IDENTITY CASCADE`,
   );
 });
 

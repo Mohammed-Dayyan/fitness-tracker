@@ -5,7 +5,7 @@
  * paint by the inline script in app/layout.tsx; "system" is resolved to light or
  * dark there, so only these three blocks exist):
  *
- *   light  "Paper"    – warm paper, ink-brown text, coral accent
+ *   light  "Paper"    – warm near-white, ink-brown text, coral accent for actions
  *   dark   "Graphite" – near-black neutral, coral accent
  *   ember  "Ember"    – warm charcoal, coral-orange accent, lime "on target"
  *
@@ -25,18 +25,18 @@
 :root,
 :root[data-theme="light"] {
   color-scheme: light;
-  --plane: #f6f1ea;
-  --plane-bg: #f6f1ea;
-  --surface: #fffdf9;
-  --surface-2: #efe9df;
+  --plane: #f6f5f2;
+  --plane-bg: #f6f5f2;
+  --surface: #fffefc;
+  --surface-2: #eeece7;
   --ink: #1e1915;
   --ink-2: #4a423a;
   --muted: #675d53;
-  --grid: #e6dfd3;
-  --axis: #cfc6b8;
+  --grid: #e5e2dc;
+  --axis: #cdc8bf;
   --line: rgba(30, 25, 21, 0.1);
 
-  --card-bg: #fffdf9;
+  --card-bg: #fffefc;
   --card-border: rgba(30, 25, 21, 0.1);
 
   --accent: #e2542a;

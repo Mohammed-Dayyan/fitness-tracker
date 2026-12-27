@@ -1,7 +1,10 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 
+import Link from "next/link";
 import { DayWatcher } from "@/components/day-watcher";
+import { LogoutButton } from "@/components/logout-button";
+import { ThemeSwitcher } from "@/components/theme-switcher";
 import { ProfileForm, TargetsForm, WeighInForm } from "@/components/settings-forms";
 import { Card, PageHeader, PageSkeleton } from "@/components/ui";
 import { requireOwner } from "@/lib/server/auth/current-owner";
@@ -10,12 +13,12 @@ import { targetsInEffect } from "@/lib/server/repo";
 import { getSettingsData } from "@/lib/server/settings";
 import { fmtDateMedium, fmtNumber } from "@/lib/shared/format";
 
-export const metadata: Metadata = { title: "Settings" };
+export const metadata: Metadata = { title: "You" };
 
 export default function SettingsPage() {
   return (
     <div className="space-y-6">
-      <PageHeader title="Settings" subtitle="Your profile, and the daily targets each day is measured against." />
+      <PageHeader title="You" subtitle="Targets, profile, your data and how the app looks." />
       <Suspense fallback={<PageSkeleton />}>
         <SettingsContent />
       </Suspense>
@@ -42,15 +45,6 @@ async function SettingsContent() {
   return (
     <div className="max-w-3xl space-y-4">
       <DayWatcher today={ctx.today} msUntilNextDay={ctx.msUntilNextDay} />
-      <Card title="Profile" id="profile">
-        <ProfileForm profile={profile} today={ctx.today} />
-      </Card>
-
-      <Card title="Body weight" id="weight">
-        <p className="mb-4 text-sm text-ink-2">A weight is a dated measurement, separate from your profile. Pick the day and record it.</p>
-        <WeighInForm latestWeight={latestWeight} today={ctx.today} />
-      </Card>
-
       <Card title="Daily targets" id="targets" className="scroll-mt-6">
         <p className="mb-4 text-sm text-ink-2">
           {current
@@ -58,6 +52,14 @@ async function SettingsContent() {
             : "No targets yet. Enter the ones you know; anything left blank stays unset."}
         </p>
         <TargetsForm versions={targets} profile={profile} latestWeight={latestWeight} today={ctx.today} />
+      </Card>
+
+      <Card title="Body weight" id="weight">
+        <WeighInForm latestWeight={latestWeight} today={ctx.today} />
+      </Card>
+
+      <Card title="Profile" id="profile">
+        <ProfileForm profile={profile} today={ctx.today} />
       </Card>
 
       {targets.length > 0 && (
@@ -94,6 +96,20 @@ async function SettingsContent() {
           </div>
         </Card>
       )}
+
+      <Card title="Your data" id="data">
+        <p className="mb-3 text-sm text-ink-2">Export everything as JSON, or import entries an AI assistant wrote for you.</p>
+        <Link href="/data" className="inline-flex h-10 items-center gap-2 rounded-[10px] border border-line px-4 text-sm font-medium text-ink hover:bg-surface-2">
+          Import &amp; export
+        </Link>
+      </Card>
+
+      <Card title="Appearance and account" id="account">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <ThemeSwitcher />
+          <LogoutButton />
+        </div>
+      </Card>
     </div>
   );
 }

@@ -11,7 +11,7 @@ import { buildExerciseHistory, buildExerciseStats, getSetRows, type PersonalReco
 import { exerciseKeyFromQuery } from "@/lib/shared/exercise";
 import { fmtDateMedium, fmtDateShort, fmtNumber } from "@/lib/shared/format";
 
-export const metadata: Metadata = { title: "Exercises" };
+export const metadata: Metadata = { title: "Lifts" };
 
 const first = (v: string | string[] | undefined) => (typeof v === "string" ? v : undefined);
 
@@ -133,7 +133,7 @@ async function Exercises({ searchParams }: { searchParams: PageProps<"/exercises
   ]);
   return (
     <div className="space-y-6">
-      <PageHeader title="Exercises" subtitle="Personal records and history, grouped by exercise name" />
+      <PageHeader title="Lifts" subtitle="Personal records and history for each exercise" />
       <ModeSwitch mode="strength" />
       <p className="text-xs text-ink-2">
         Est. 1RM<InfoHint label="Est. 1RM">{RM_HINT}</InfoHint> = estimated one-rep max.

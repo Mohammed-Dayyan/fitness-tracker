@@ -1,6 +1,8 @@
 import "server-only";
 import { addDays, isValidDateString, msUntilNextDay, todayInTimeZone } from "@/lib/shared/dates";
 import { getTimezone } from "@/lib/server/repo";
+import { dishById } from "@/lib/server/food/dishes";
+import { dishOption } from "@/lib/server/food/match";
 import { loadSummaryInputs, NUTRIENTS, summariesFromInputs, type DailySummary, type Nutrient } from "@/lib/server/summary";
 import { dailyVerdict, type Verdict } from "@/lib/server/verdict";
 
@@ -91,7 +93,7 @@ export async function getDayView(ownerId: string, date: string, ctx?: DayContext
   const inputs = await loadSummaryInputs(ownerId, from, date);
   const week = summariesFromInputs(inputs, from, date);
   const onDate = (rows: JsonRecord[]) => rows.filter((r) => r.date === date);
-  const foods = onDate(inputs.foods);
+  const foods = withLogDetails(onDate(inputs.foods));
   const workouts = onDate(inputs.workouts);
   const cardio = onDate(inputs.cardio);
   const measurements = onDate(inputs.measurements);
@@ -133,4 +135,15 @@ export async function resolveDate(ownerId: string, raw: string | string[] | unde
   const requested = typeof raw === "string" ? raw : undefined;
   const valid = requested !== undefined && isValidDateString(requested);
   return { ...ctx, date: valid ? requested : ctx.today, invalidRequest: requested !== undefined && !valid };
+}
+
+/**
+ * Adds what the meal list needs to edit an entry: its dish (units and per-unit
+ * nutrition), and whether it came from AI logging and was changed since.
+ */
+function withLogDetails(foods: JsonRecord[]): JsonRecord[] {
+  return foods.map(({ dish_id, parse_id, ...f }) => {
+    const dish = typeof dish_id === "string" ? dishById(dish_id) : undefined;
+    return { ...f, dish: dish ? dishOption(dish) : null, from_ai: Boolean(parse_id) };
+  });
 }

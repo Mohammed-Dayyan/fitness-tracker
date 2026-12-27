@@ -17,7 +17,7 @@ export const viewport: Viewport = {
   viewportFit: "cover",
   themeColor: [
     // Fallbacks; the theme switcher points these at the active theme's colour.
-    { media: "(prefers-color-scheme: light)", color: "#f6f1ea" },
+    { media: "(prefers-color-scheme: light)", color: "#f6f5f2" },
     { media: "(prefers-color-scheme: dark)", color: "#0e0f11" },
   ],
 };

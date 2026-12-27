@@ -39,15 +39,25 @@ function dateWhere(field: string, range: DateRange) {
 
 type DatedKind = Exclude<KindKey, "exercise_sets" | "targets">;
 
-/** Records of one dated kind, in JSON form, oldest first. */
-export async function listRecords(ownerId: string, kind: DatedKind, range: DateRange = {}): Promise<JsonRecord[]> {
+/**
+ * Records of one dated kind, in JSON form, oldest first. With `logDetails`
+ * (food entries only), each record also carries `dish_id`, `parse_id` and
+ * `edited_at` for the meal list; these are not part of the import/export format.
+ */
+export async function listRecords(ownerId: string, kind: DatedKind, range: DateRange = {}, opts: { logDetails?: boolean } = {}): Promise<JsonRecord[]> {
   const spec = KINDS[kind];
   const delegate = (prisma as unknown as Record<string, { findMany(a: object): Promise<JsonRecord[]> }>)[spec.model];
   const rows = await delegate.findMany({
     where: { ownerId, ...dateWhere("date", range) },
     orderBy: [{ date: "asc" }, { createdAt: "asc" }, { id: "asc" }],
   });
-  return rows.map((r) => rowToJson(spec, r));
+  if (!(opts.logDetails && kind === "food_entries")) return rows.map((r) => rowToJson(spec, r));
+  return rows.map((r) => ({
+    ...rowToJson(spec, r),
+    dish_id: r.dishId ?? null,
+    parse_id: r.parseId ?? null,
+    edited_at: r.editedAt instanceof Date ? r.editedAt.toISOString() : null,
+  }));
 }
 
 /** Workouts with their sets nested under `sets`, oldest first. */

@@ -15,7 +15,7 @@ const R = 84;
 const CIRC = 2 * Math.PI * R;
 const OFFSET = CIRC * (1 - SAMPLE.calories / SAMPLE.target);
 
-function SampleDay() {
+export function SampleDay() {
   return (
     <div aria-hidden className="rounded-3xl bg-hero-ink/[0.07] p-6">
       <p className="text-[11px] font-medium tracking-[0.14em] text-hero-ink-2 uppercase">A sample day</p>

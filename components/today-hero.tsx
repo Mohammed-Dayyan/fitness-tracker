@@ -1,10 +1,10 @@
 import type { ReactNode } from "react";
+import Link from "next/link";
 import { Dumbbell } from "lucide-react";
-import { VerdictBadge } from "@/components/dashboard";
-import { StatusStrip } from "@/components/status-strip";
 import type { DayView } from "@/lib/server/day";
 import type { DailySummary } from "@/lib/server/summary";
-import { fmtDateLong, fmtNumber } from "@/lib/shared/format";
+import { fmtDateMedium, fmtNumber } from "@/lib/shared/format";
+import { VerdictBadge } from "@/components/dashboard";
 
 /**
  * The top of the Today page: the date, whether it is today, and the one finding
@@ -12,27 +12,65 @@ import { fmtDateLong, fmtNumber } from "@/lib/shared/format";
  * date navigation and the copy button. Everything shown is derived from the same
  * DayView as the panels below it.
  */
+const QUIET = new Set(["no_data", "future", "in_progress"]);
+
+/** "1,049 kcal left · 106 g protein to go", or the next step when targets or food are missing. */
+function RemainingLine({ view, isToday }: { view: DayView; isToday: boolean }) {
+  const s = view.summary;
+  const kcalTarget = (s.targets?.calories as number | null | undefined) ?? null;
+  const proteinTarget = (s.targets?.protein_g as number | null | undefined) ?? null;
+  const logged = s.food.entries > 0;
+  if (kcalTarget == null) {
+    return (
+      <p className="text-base text-ink-2">
+        {logged ? `${fmtNumber(s.food.totals.calories)} kcal logged. ` : ""}
+        <Link href="/settings#targets" className="font-semibold text-ink underline decoration-accent decoration-2 underline-offset-4">
+          Set your daily target
+        </Link>{" "}
+        to see what&apos;s left.
+      </p>
+    );
+  }
+  const left = kcalTarget - s.food.totals.calories;
+  const partial = s.food.missing.calories > 0;
+  const protein = proteinTarget != null ? proteinTarget - (s.food.totals.protein_g ?? 0) : null;
+  const parts = [
+    left >= 0 ? `${fmtNumber(left)}${partial ? "?" : ""} kcal left` : `${fmtNumber(-left)} kcal over`,
+    protein != null ? (protein > 0 ? `${fmtNumber(protein)} g protein to go` : "protein done") : null,
+  ].filter(Boolean);
+  return (
+    <p className="font-display text-2xl leading-tight font-semibold tracking-tight text-ink md:text-3xl">
+      {!logged && isToday ? <span className="text-ink-2">Nothing logged yet · </span> : null}
+      {parts.join(" · ")}
+    </p>
+  );
+}
+
+/**
+ * The top of the Today page: a one-line date with its navigation, then the
+ * answer to "what's left today?". `actions` holds the date navigation and the
+ * overflow menu.
+ */
 export function TodayTitle({ view, date, kicker, actions }: { view: DayView; date: string; kicker: string; actions: ReactNode }) {
-  const { verdict } = view;
   return (
     <header aria-label="Day summary">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <p className="text-sm font-medium text-muted" data-testid="day-kicker">
-            {kicker}
-          </p>
-          <h1 className="font-display text-3xl font-semibold tracking-tight md:text-4xl" data-testid="day-heading" data-date={date}>
-            {fmtDateLong(date)}
-          </h1>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">{actions}</div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-sm font-medium text-ink-2" data-testid="day-heading" data-date={date}>
+          <span data-testid="day-kicker">{kicker}</span>
+          <span aria-hidden> · </span>
+          {fmtDateMedium(date)}
+        </h1>
+        <div className="flex items-center gap-2">{actions}</div>
       </div>
-      <div className="mt-4 space-y-2">
-        <p className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-          <VerdictBadge status={verdict.status} />
-          <span className="text-base font-medium text-ink">{verdict.headline}</span>
-        </p>
-        {verdict.targetsSet && verdict.status !== "no_data" && verdict.status !== "future" && <StatusStrip checks={verdict.checks} />}
+      <div className="mt-3 space-y-2">
+        <RemainingLine view={view} isToday={view.today === date} />
+        {/* The day's finding in words, when it says more than the line above (incomplete totals, over or under target). */}
+        {!QUIET.has(view.verdict.status) && (
+          <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-ink-2">
+            <VerdictBadge status={view.verdict.status} />
+            <span>{view.verdict.headline}</span>
+          </p>
+        )}
       </div>
     </header>
   );
@@ -119,7 +157,7 @@ export function AnswerPanel({ summary }: { summary: DailySummary }) {
       </p>
       <FieldBar label="Food intake" value={logged ? eaten : null} target={target} unit="kcal" fill="var(--accent)" overIsBad emptyLabel="No food logged" height="h-2.5" />
 
-      <ul className="mt-7 grid gap-x-8 gap-y-5 sm:grid-cols-2" aria-label="Macros against targets">
+      <ul className="mt-7 grid gap-x-8 gap-y-5 sm:grid-cols-2 lg:grid-cols-1" aria-label="Macros against targets">
         {ROWS.map((r) => {
           const value = logged ? summary.food.totals[r.key] : null;
           const rowTarget = (t?.[r.key] as number | null | undefined) ?? null;

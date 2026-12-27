@@ -18,7 +18,7 @@ async function signIn(page: Page) {
 
 const themeOf = (page: Page) => page.evaluate(() => document.documentElement.dataset.theme);
 const prefOf = (page: Page) => page.evaluate(() => document.documentElement.dataset.themePref);
-/** The theme buttons of whichever switcher is visible (sidebar on desktop, top bar on phones). */
+/** The theme buttons of whichever switcher is visible (sidebar on desktop, the You page on phones). */
 const switcher = (page: Page) => page.locator('[role="group"][aria-label="Theme"]:visible');
 const pick = (page: Page, label: "Light" | "Dark" | "Ember" | "System") => switcher(page).locator(`button[title="${label} theme"]`).click();
 
@@ -129,12 +129,16 @@ describe.skipIf(!chromeAvailable)("themes in a real browser", () => {
     await ctx.close();
   });
 
-  it("works from the keyboard and on a phone (compact switcher with accessible names)", async () => {
+  it("works from the keyboard and on a phone (switcher on the You page, with accessible names)", async () => {
     await seeded();
     const ctx = await browser.newContext({ locale: "en-US", viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, colorScheme: "light" });
     const page = await ctx.newPage();
     await signIn(page);
+    // Phones keep the header clear: the switcher lives on the You page.
+    expect(await switcher(page).count()).toBe(0);
+    await page.goto(`${server.url}/settings`);
     const group = switcher(page);
+    await group.first().waitFor();
     expect(await group.count()).toBe(1);
     const dark = group.getByRole("button", { name: "Dark theme" });
     await dark.focus();
@@ -146,9 +150,13 @@ describe.skipIf(!chromeAvailable)("themes in a real browser", () => {
 
     // The bar never covers content or overflows sideways in any theme on a phone.
     for (const label of ["Light", "Dark", "Ember"] as const) {
+      await page.goto(`${server.url}/settings`);
       await pick(page, label);
-      const widest = await page.evaluate(() => Math.max(...[...document.querySelectorAll("body *")].filter((e) => !e.closest(".overflow-auto,.overflow-x-auto")).map((e) => Math.ceil(e.getBoundingClientRect().right))) - innerWidth);
-      expect(widest, label).toBeLessThanOrEqual(0);
+      for (const path of ["/settings", "/"]) {
+        await page.goto(`${server.url}${path}`, { waitUntil: "networkidle" });
+        const widest = await page.evaluate(() => Math.max(...[...document.querySelectorAll("body *")].filter((e) => !e.closest(".overflow-auto,.overflow-x-auto")).map((e) => Math.ceil(e.getBoundingClientRect().right))) - innerWidth);
+        expect(widest, `${label} ${path}`).toBeLessThanOrEqual(0);
+      }
     }
     await ctx.close();
   });

@@ -14,7 +14,7 @@ import { verifyAccessToken } from "@/lib/server/auth/jwt";
 // would turn "too large" into a confusing "invalid JSON". The API enforces its
 // own explicit size limits instead (lib/server/http.ts).
 
-const PUBLIC_PATHS = new Set(["/login", "/register"]);
+const PUBLIC_PATHS = new Set(["/login", "/register", "/welcome"]);
 
 export async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
@@ -28,6 +28,10 @@ export async function proxy(request: NextRequest) {
   if (request.cookies.get(refreshCookieName())?.value) {
     url.pathname = "/api/auth/refresh";
     url.search = next ? `?next=${encodeURIComponent(next)}` : "";
+  } else if (pathname === "/") {
+    // Signed-out visitors to the root see the public home page, at the same address.
+    url.pathname = "/welcome";
+    return NextResponse.rewrite(url);
   } else {
     url.pathname = "/login";
     url.search = next ? `?next=${encodeURIComponent(next)}` : "";

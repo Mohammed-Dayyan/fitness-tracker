@@ -27,13 +27,64 @@ describe.skipIf(!chromeAvailable)("logging: Log data, toasts, daily weight, weig
     server?.stop();
   });
 
-  it("Today has a Log data button that opens the Data page", async () => {
+  it("Today's More actions menu links to the import page", async () => {
     await createOwner();
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: "en-US" });
     const page = await ctx.newPage();
     await signIn(page);
-    await page.getByRole("link", { name: "Log data" }).click();
+    await page.getByLabel("More actions").click();
+    await page.getByRole("link", { name: "Import from an assistant" }).click();
     await page.waitForURL(`${server.url}/data`);
+    await ctx.close();
+  });
+
+  it("typing a meal shows an editable list; saving adds it to Meals, and Undo removes it", async () => {
+    await createOwner();
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: "en-US" });
+    const page = await ctx.newPage();
+    await signIn(page);
+    await page.locator("#log textarea").fill("2 roti, dal, half katori rice");
+    await page.getByRole("button", { name: "Count it" }).click();
+    await page.getByRole("button", { name: "More Roti" }).click();
+    await page.getByRole("button", { name: "Save 3 items" }).click();
+    await page.getByText("Logged 3 items").waitFor();
+    await expect.poll(async () => (await page.locator('[data-testid="food-name"]').allTextContents()).sort(), { timeout: 15_000 }).toEqual(["Dal", "Rice", "Roti"]);
+    expect(await page.locator("main").innerText()).toContain("3 pieces");
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect.poll(async () => page.locator('[data-testid="food-name"]').count(), { timeout: 15_000 }).toBe(0);
+    await ctx.close();
+  });
+
+  it("a saved entry can be changed and deleted from the meal list", async () => {
+    const owner = await createOwner();
+    const today = todayInTimeZone("Asia/Kolkata");
+    await importOk(owner, { schema_version: "1.0", food_entries: [{ id: "f1", date: today, name: "Oats", meal: "Breakfast", quantity: 1, unit: "bowl", calories: 300, protein_g: 10 }] });
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: "en-US" });
+    const page = await ctx.newPage();
+    await signIn(page);
+    const row = page.locator("li", { has: page.locator('[data-testid="food-name"]', { hasText: "Oats" }) });
+    await row.getByRole("button", { name: /Oats/ }).click();
+    await row.getByRole("button", { name: "More", exact: true }).click();
+    await row.getByRole("button", { name: "Save", exact: true }).click();
+    await expect.poll(async () => page.locator("main").innerText(), { timeout: 15_000 }).toContain("1.5 bowls");
+    expect(await page.locator("main").innerText()).toContain("450 kcal");
+    await row.getByRole("button", { name: /Oats/ }).click();
+    await row.getByRole("button", { name: "Delete", exact: true }).click();
+    await row.getByRole("button", { name: "Tap again to delete" }).click();
+    await expect.poll(async () => page.locator('[data-testid="food-name"]').count(), { timeout: 15_000 }).toBe(0);
+    await ctx.close();
+  });
+
+  it("signed-out visitors see the home page at / and can try the meal box without an account", async () => {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "en-US" });
+    const page = await ctx.newPage();
+    await page.goto(`${server.url}/`);
+    await page.getByRole("heading", { name: "Log your thali in one line." }).waitFor();
+    expect(new URL(page.url()).pathname).toBe("/");
+    await page.getByRole("button", { name: "whey shake, banana" }).click();
+    await page.getByRole("button", { name: "Save to my log" }).click();
+    await page.waitForURL(`${server.url}/register?from=demo`);
+    expect(await page.evaluate(() => localStorage.getItem("ft:pending-meal"))).toBe("whey shake, banana");
     await ctx.close();
   });
 

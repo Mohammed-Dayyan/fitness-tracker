@@ -1,11 +1,12 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { Info, Upload } from "lucide-react";
+import { Info, MoreHorizontal, Upload } from "lucide-react";
 import { TargetBarChart } from "@/components/charts/target-bar-chart";
 import { CopyButton, DateNav } from "@/components/client-actions";
 import { DailyQuickLog } from "@/components/quick-log";
 import { ActivityCard, MealTimeline, SERIES, TrainingCard, WhyCard } from "@/components/dashboard";
 import { DayWatcher } from "@/components/day-watcher";
+import { MealLogger } from "@/components/log/meal-logger";
 import { AnswerPanel, TodayTitle } from "@/components/today-hero";
 import { Card, PageSkeleton } from "@/components/ui";
 import { requireOwner } from "@/lib/server/auth/current-owner";
@@ -21,6 +22,24 @@ export default function DashboardPage({ searchParams }: PageProps<"/">) {
   );
 }
 
+/** Rarely used day actions, kept out of the way. */
+function DayMenu({ date }: { date: string }) {
+  return (
+    <details className="relative">
+      <summary aria-label="More actions" className="flex size-9 cursor-pointer list-none items-center justify-center rounded-[10px] border border-line text-ink-2 hover:text-ink [&::-webkit-details-marker]:hidden">
+        <MoreHorizontal aria-hidden className="size-4" />
+      </summary>
+      <div className="card absolute right-0 z-30 mt-2 flex w-56 flex-col gap-1 rounded-xl p-2 shadow-none">
+        <CopyButton url={`/api/export?scope=day&date=${date}`} label="Copy day JSON" json />
+        <Link href="/data" className="inline-flex h-9 items-center gap-2 rounded-[10px] px-3 text-sm text-ink-2 hover:bg-surface-2 hover:text-ink">
+          <Upload aria-hidden className="size-4" />
+          Import from an assistant
+        </Link>
+      </div>
+    </details>
+  );
+}
+
 async function Dashboard({ searchParams }: { searchParams: PageProps<"/">["searchParams"] }) {
   const { ownerId } = await requireOwner();
   // One decision about "today" per request; every section below uses `date`.
@@ -29,8 +48,8 @@ async function Dashboard({ searchParams }: { searchParams: PageProps<"/">["searc
   const view = await getDayView(ownerId, date, ctx);
   const kicker = date === today ? "Today" : date < today ? "Past day" : "Upcoming day";
   const weekFrom = view.week[0]?.date ?? date;
+  const future = date > today;
 
-  // Grid: 3 columns with a 24 px gap. Two-thirds + one-third = (W-48)/3*2 + 24 + (W-48)/3 = W, so every row closes on both edges.
   return (
     <div className="space-y-6">
       <DayWatcher today={today} msUntilNextDay={ctx.msUntilNextDay} />
@@ -41,11 +60,7 @@ async function Dashboard({ searchParams }: { searchParams: PageProps<"/">["searc
         actions={
           <>
             <DateNav date={date} prev={addDays(date, -1)} next={addDays(date, 1)} today={today} />
-            <CopyButton url={`/api/export?scope=day&date=${date}`} label="Copy day JSON" json />
-            <Link href="/data" className="inline-flex h-9 items-center gap-2 rounded-[10px] btn-primary px-3 text-sm font-medium hover:opacity-90">
-              <Upload aria-hidden className="size-4" />
-              Log data
-            </Link>
+            <DayMenu date={date} />
           </>
         }
       />
@@ -57,24 +72,28 @@ async function Dashboard({ searchParams }: { searchParams: PageProps<"/">["searc
         </p>
       )}
 
-      {/* The answer, and the day's one job (logging steps) beside it. */}
-      <div className="grid gap-6 lg:grid-cols-3">
-        <div className="min-w-0 lg:col-span-2">
-          <AnswerPanel summary={view.summary} />
-        </div>
-        <ActivityCard
-          summary={view.summary}
-          measurements={view.measurements}
-          note={view.note}
-          quickLog={<DailyQuickLog key={date} date={date} today={today} steps={view.summary.steps} weightKg={view.summary.weight_kg} embedded />}
-        />
-      </div>
-
       <div className="grid items-start gap-6 lg:grid-cols-3">
-        <div className="min-w-0 lg:col-span-2">
+        <div className="min-w-0 space-y-6 lg:col-span-2">
+          {!future && (
+            <section id="log" aria-label="Log food" className="card scroll-mt-6 rounded-2xl p-5">
+              <h2 className="mb-3 font-display text-lg font-semibold tracking-tight text-ink">
+                {date === today ? "What did you eat?" : `What did you eat on ${fmtDateShort(date)}?`}
+              </h2>
+              <MealLogger key={date} mode="app" date={date} autoFocus />
+            </section>
+          )}
           <MealTimeline meals={view.meals} />
         </div>
-        <WhyCard verdict={view.verdict} />
+        <div className="min-w-0 space-y-6">
+          <AnswerPanel summary={view.summary} />
+          <ActivityCard
+            summary={view.summary}
+            measurements={view.measurements}
+            note={view.note}
+            quickLog={<DailyQuickLog key={date} date={date} today={today} steps={view.summary.steps} weightKg={view.summary.weight_kg} embedded />}
+          />
+          <WhyCard verdict={view.verdict} />
+        </div>
       </div>
 
       <div className="grid items-start gap-6 lg:grid-cols-2">
@@ -83,7 +102,7 @@ async function Dashboard({ searchParams }: { searchParams: PageProps<"/">["searc
           title={`7 days to ${fmtDateShort(date)}: calories`}
           action={
             <Link href="/trends" className="text-xs font-medium text-ink-2 hover:text-ink">
-              See trends →
+              See progress →
             </Link>
           }
         >

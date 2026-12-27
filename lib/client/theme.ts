@@ -15,7 +15,7 @@ export type ThemePref = (typeof THEME_PREFS)[number];
 export type Theme = "light" | "dark" | "ember";
 
 /** Browser UI colour (address bar) for each theme. */
-export const THEME_COLORS: Record<Theme, string> = { light: "#f6f1ea", dark: "#0e0f11", ember: "#14110f" };
+export const THEME_COLORS: Record<Theme, string> = { light: "#f6f5f2", dark: "#0e0f11", ember: "#14110f" };
 
 const CHANGE_EVENT = "ft-theme-change";
 const DARK_QUERY = "(prefers-color-scheme: dark)";
