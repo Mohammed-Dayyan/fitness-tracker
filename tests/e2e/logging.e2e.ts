@@ -151,7 +151,7 @@ describe.skipIf(!chromeAvailable)("logging: Log data, toasts, daily weight, weig
     await ctx.close();
   }, 120_000);
 
-  it("Trends lists every weight newest first, with an Add link for a missed day", async () => {
+  it("Progress lists every weight newest first, with an Add link for a missed day", async () => {
     const owner = await createOwner();
     const today = todayInTimeZone("Asia/Kolkata");
     await importOk(owner, {
@@ -163,6 +163,7 @@ describe.skipIf(!chromeAvailable)("logging: Log data, toasts, daily weight, weig
     await signIn(page);
     await page.goto(`${server.url}/trends?range=7`, { waitUntil: "networkidle" });
 
+    await page.getByText("Weight log", { exact: true }).click(); // collapsed by default
     const table = page.getByRole("table", { name: "Weight by day, newest first" });
     const rows = await table.locator("tbody tr").allInnerTexts();
     expect(rows.length).toBe(7);

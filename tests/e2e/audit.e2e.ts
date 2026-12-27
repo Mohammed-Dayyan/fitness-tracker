@@ -313,6 +313,7 @@ describe.skipIf(!chromeAvailable)("audit fixes in a real browser", () => {
     await signIn(page);
     await page.goto(`${server.url}/trends?range=custom&from=${addDays(today(), -10)}&to=${today()}`);
     await ready(page);
+    await page.getByText("Weekly averages", { exact: true }).click(); // collapsed by default
     await page.getByText("(partial week)").first().waitFor();
     expect(await page.locator("main").innerText()).toContain("Weeks run Monday to Sunday and show only the dates inside your range");
     await ctx.close();

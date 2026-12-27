@@ -33,6 +33,8 @@ export type HistoryDay = { summary: DailySummary; verdict: Verdict };
 export type HistoryView = {
   /** Days shown: logged days only unless showAll. Newest first. */
   days: HistoryDay[];
+  /** Every day of the range, oldest first (for the calendar). */
+  allDays: HistoryDay[];
   totalDays: number;
   /** Days with at least one meaningful record (food, training, steps, weight, measurements, note). */
   loggedDays: number;
@@ -55,8 +57,10 @@ export function buildHistory(summaries: DailySummary[], today: string, showAll: 
   const calorieComplete = summaries.filter((s) => s.food.nutrient_complete.calories);
   const steps = summaries.filter((s) => s.steps != null);
   const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
+  const all = summaries.map((s) => ({ summary: s, verdict: dailyVerdict(s, today) }));
   return {
-    days: (showAll ? summaries : logged).map((s) => ({ summary: s, verdict: dailyVerdict(s, today) })).reverse(),
+    days: (showAll ? all : all.filter((d) => d.summary.has_data)).toReversed(),
+    allDays: all,
     totalDays: summaries.length,
     loggedDays: logged.length,
     calorieDays: calorieComplete.length,

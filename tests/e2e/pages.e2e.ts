@@ -67,7 +67,8 @@ describe.skipIf(!chromeAvailable)("History, Trends, Exercises, Data and Settings
           const m = await page.evaluate(() => {
             const main = document.querySelector("main")!;
             const contentRight = Math.round(main.getBoundingClientRect().right - parseFloat(getComputedStyle(main).paddingRight));
-            const right = Math.max(...[...document.querySelectorAll("body *")].filter((e) => !e.closest(".overflow-auto,.overflow-x-auto")).map((e) => Math.ceil(e.getBoundingClientRect().right)));
+            // Content of a closed <details> is not displayed (only its summary is), so it can't overflow what people see.
+            const right = Math.max(...[...document.querySelectorAll("body *")].filter((e) => !e.closest(".overflow-auto,.overflow-x-auto") && !(e.closest("details:not([open])") && !e.closest("summary"))).map((e) => Math.ceil(e.getBoundingClientRect().right)));
             // A figure strip is the element that holds the grid of big numbers: it must end on the content edge.
             const strips = [...document.querySelectorAll("main div.grid.gap-px")].map((e) => Math.round(e.getBoundingClientRect().right));
             return { overflow: right - innerWidth, contentRight, strips, h1: document.querySelectorAll("h1").length };
@@ -90,17 +91,25 @@ describe.skipIf(!chromeAvailable)("History, Trends, Exercises, Data and Settings
     expect(problems).toEqual([]);
   }, 400_000);
 
-  it("History rows open the day from anywhere on the row; Trends and Exercises mark the current choice", async () => {
+  it("History rows open the day from anywhere on the row; Progress and Exercises mark the current choice", async () => {
     const today = await seed();
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: "en-US" });
     const page = await ctx.newPage();
     await signIn(page);
 
     await page.goto(`${server.url}/history`, { waitUntil: "networkidle" });
-    const row = page.locator("tbody tr").first();
+    const row = page.getByRole("list", { name: /newest first/ }).locator("li").first();
     const box = (await row.boundingBox())!;
     await page.mouse.click(box.x + box.width - 20, box.y + box.height / 2); // far right of the row, not on the date
     await page.waitForURL(new RegExp(`/\\?date=${addDays(today, -1)}`));
+
+    // The month calendar: each past day opens that day on Today.
+    await page.goto(`${server.url}/history`, { waitUntil: "networkidle" });
+    const calendar = page.getByRole("list", { name: "Days of the month" });
+    const dayLinks = calendar.getByRole("link");
+    expect(await dayLinks.count()).toBe(Number(today.slice(8)));
+    await calendar.locator(`a[href="/?date=${today}"]`).click();
+    await page.waitForURL(new RegExp(`/\\?date=${today}`));
 
     await page.goto(`${server.url}/trends?range=30`, { waitUntil: "networkidle" });
     expect(await page.getByRole("link", { name: "30 days" }).getAttribute("aria-current")).toBe("true");

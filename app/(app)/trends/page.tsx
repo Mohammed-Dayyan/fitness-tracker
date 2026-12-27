@@ -1,15 +1,18 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Beef, CalendarRange, Flame, Footprints, Scale } from "lucide-react";
+import { Beef, CalendarRange, ChevronRight, Flame, Footprints, Scale } from "lucide-react";
 import { TargetBarChart } from "@/components/charts/target-bar-chart";
 import { WeightChart } from "@/components/charts/weight-chart";
 import { SERIES } from "@/components/dashboard";
-import { Card, EmptyState, KpiStrip, PageHeader, PageSkeleton, SEG_ITEM, Segmented, StatTile } from "@/components/ui";
+import { Card, EmptyState, PageHeader, PageSkeleton, SEG_ITEM, Segmented } from "@/components/ui";
 import { requireOwner } from "@/lib/server/auth/current-owner";
 import { getDayContext } from "@/lib/server/day";
 import { DayWatcher } from "@/components/day-watcher";
 import { getTrends } from "@/lib/server/trends";
+import { listTargets } from "@/lib/server/repo";
+import { progressSummary } from "@/lib/shared/progress-summary";
+import { targetsInEffect } from "@/lib/shared/targets";
 import { resolveTrendRange } from "@/lib/shared/trend-range";
 import { buildWeightLog } from "@/lib/shared/weight-log";
 import { fmtDateMedium, fmtDateShort, fmtNumber } from "@/lib/shared/format";
@@ -31,26 +34,39 @@ export default function TrendsPage({ searchParams }: PageProps<"/trends">) {
   );
 }
 
-const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : "–");
-
 async function TrendsView({ searchParams }: { searchParams: PageProps<"/trends">["searchParams"] }) {
   const { ownerId } = await requireOwner();
   const ctx = await getDayContext(ownerId);
   const today = ctx.today;
   const range = resolveTrendRange(await searchParams, today);
-  const t = await getTrends(ownerId, range.from, range.to);
+  const [t, targets] = await Promise.all([getTrends(ownerId, range.from, range.to), listTargets(ownerId)]);
   const a = t.adherence;
+  const current = targetsInEffect(targets, range.to);
+  const summary = progressSummary({
+    days: t.days,
+    adherence: a,
+    goalWeightKg: (current?.goal_weight_kg as number | null | undefined) ?? null,
+    proteinTarget: (current?.protein_g as number | null | undefined) ?? null,
+  });
   const hasWeights = t.days.some((d) => d.weight_kg != null);
   const foodDays = t.days.filter((d) => d.logged).length;
   const stepDays = t.days.filter((d) => d.steps != null).length;
   const coverage = (n: number, what: string) =>
     `${what} on ${n} of ${a.days} days. Days without data are left empty, never drawn as zero.`;
-  const change = t.weight.trend_change_kg;
 
   return (
     <div className="space-y-6">
       <DayWatcher today={today} msUntilNextDay={ctx.msUntilNextDay} />
-      <PageHeader title="Progress" subtitle={`${fmtDateShort(range.from)} – ${fmtDateShort(range.to)} · ${a.days} days`} />
+      <PageHeader
+        title="Progress"
+        subtitle={`${fmtDateShort(range.from)} – ${fmtDateShort(range.to)} · ${a.days} days`}
+        actions={
+          <Link href="/exercises" className="inline-flex h-9 items-center gap-1 rounded-[10px] px-3 text-sm font-medium text-ink-2 hover:bg-surface-2 hover:text-ink">
+            Your lifts
+            <ChevronRight aria-hidden className="size-4" />
+          </Link>
+        }
+      />
 
       {/* Filters: one row above the charts. */}
       <div className="flex flex-wrap items-center gap-3">
@@ -61,7 +77,9 @@ async function TrendsView({ searchParams }: { searchParams: PageProps<"/trends">
             </Link>
           ))}
         </Segmented>
-        <form action="/trends" method="get" className="ml-auto flex flex-wrap items-center gap-2">
+        <details className="ml-auto" open={range.key === "custom"}>
+          <summary className="cursor-pointer text-sm font-medium text-ink-2 hover:text-ink">Custom range</summary>
+        <form action="/trends" method="get" className="mt-2 flex flex-wrap items-center gap-2">
           <input type="hidden" name="range" value="custom" />
           <label className="sr-only" htmlFor="from">From</label>
           <input id="from" name="from" type="date" defaultValue={range.from} required className="h-9 rounded-[10px] border border-line bg-surface px-2 text-sm text-ink" />
@@ -72,6 +90,7 @@ async function TrendsView({ searchParams }: { searchParams: PageProps<"/trends">
             Apply
           </button>
         </form>
+        </details>
       </div>
       {range.notice && (
         <p role="status" className="rounded-lg bg-surface-2 px-3 py-2 text-sm text-ink-2">
@@ -84,26 +103,21 @@ async function TrendsView({ searchParams }: { searchParams: PageProps<"/trends">
         </p>
       )}
 
-      <KpiStrip className="grid-cols-2 lg:grid-cols-4">
-        <StatTile label="Avg calories" value={a.avg_calories.value == null ? "–" : fmtNumber(a.avg_calories.value)} sub={`over ${a.avg_calories.days} day${a.avg_calories.days === 1 ? "" : "s"} with exact calories (${a.days_logged} with food)`} />
-        <StatTile label="Avg protein" value={a.avg_protein_g.value == null ? "–" : `${fmtNumber(a.avg_protein_g.value)} g`} sub={`over ${a.avg_protein_g.days} day${a.avg_protein_g.days === 1 ? "" : "s"} with exact protein`} />
-        <StatTile label="Calories on target" value={pct(a.calorie.on_target, a.calorie.evaluated)} sub={`${a.calorie.on_target} of ${a.calorie.evaluated} days with exact calories and a target, within ±10%`} />
-        <StatTile label="Protein goal hit" value={pct(a.protein.hit, a.protein.evaluated)} sub={`${a.protein.hit} of ${a.protein.evaluated} days with exact protein and a target, at ≥90%`} />
-        <StatTile label="Steps goal hit" value={pct(a.steps.hit, a.steps.evaluated)} sub={`${a.steps.hit} of ${a.steps.evaluated} days with steps and a goal, at ≥90%`} />
-        <StatTile label="Training sessions" value={a.workouts + a.cardio_sessions} sub={`${a.workouts} workouts · ${a.cardio_sessions} cardio`} />
-        <StatTile
-          label="Weight trend"
-         
-          value={change == null ? "–" : `${change > 0 ? "+" : ""}${fmtNumber(change, 1)} kg`}
-          sub={change == null ? `needs 2+ weigh-ins (${t.weight.weigh_ins} in range)` : `7-day average, ${t.weight.weigh_ins} weigh-ins`}
-        />
-        <StatTile label="Latest weight" value={t.weight.last ? `${fmtNumber(t.weight.last.kg, 1)} kg` : "–"} sub={t.weight.last ? fmtDateShort(t.weight.last.date) : "no weigh-ins in range"} />
-      </KpiStrip>
-      <p className="text-xs text-ink-2">
-        Each nutrient is judged only on days where that nutrient is fully known and a target exists; a day missing one
-        nutrient (say fiber) still counts for the others. Unknown days are excluded rather than guessed, and every figure
-        shows its denominator. A target counts as met by the same rule everywhere (see the user guide): steps at ≥90%.
-      </p>
+      <section aria-label="Summary" className="space-y-4">
+        <p className="max-w-3xl font-display text-2xl leading-snug font-semibold tracking-tight text-ink md:text-3xl" data-testid="progress-sentence">
+          {summary.sentence}
+        </p>
+        {summary.detail && <p className="text-ink-2">{summary.detail}</p>}
+        <dl className="grid gap-x-10 gap-y-4 sm:grid-cols-3">
+          {summary.figures.map((f) => (
+            <div key={f.label}>
+              <dt className="text-sm text-ink-2">{f.label}</dt>
+              <dd className="tabular font-display text-2xl font-semibold text-ink">{f.value}</dd>
+              <dd className="text-xs text-muted">{f.sub}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
 
       {a.days_logged === 0 && !hasWeights && a.steps.evaluated === 0 ? (
         <Card>
@@ -113,6 +127,20 @@ async function TrendsView({ searchParams }: { searchParams: PageProps<"/trends">
         </Card>
       ) : (
         <>
+          <div className="grid gap-4">
+            <Card title="Body weight (7-day average)">
+              {t.weight.weigh_ins >= 2 ? (
+                <WeightChart
+                  summary={`${t.weight.weigh_ins} weigh-ins in ${a.days} days. The line is the average of weigh-ins in the previous 7 days.`}
+                  data={t.days.map((d) => ({ date: d.date, weight_kg: d.weight_kg, weight_avg7: d.weight_avg7 }))}
+                />
+              ) : (
+                <EmptyState icon={Scale} title={t.weight.weigh_ins ? "Only 1 weigh-in in this range" : "No weigh-ins in this range"}>
+                  {t.weight.last ? `${fmtNumber(t.weight.last.kg, 1)} kg on ${fmtDateShort(t.weight.last.date)}. ` : ""}A trend needs at least two.
+                </EmptyState>
+              )}
+            </Card>
+          </div>
           <div className="grid gap-4 lg:grid-cols-2">
             <Card title="Calories vs target">
               {foodDays < 2 ? (
@@ -137,21 +165,11 @@ async function TrendsView({ searchParams }: { searchParams: PageProps<"/trends">
                 <TargetBarChart summary={coverage(stepDays, "Steps recorded")} color={SERIES.steps} label="Steps" unit="" data={t.days.map((d) => ({ date: d.date, value: d.steps, target: d.steps_target }))} />
               )}
             </Card>
-            <Card title="Body weight">
-              {t.weight.weigh_ins >= 2 ? (
-                <WeightChart
-                  summary={`${t.weight.weigh_ins} weigh-ins in ${a.days} days. The line is the average of weigh-ins in the previous 7 days.`}
-                  data={t.days.map((d) => ({ date: d.date, weight_kg: d.weight_kg, weight_avg7: d.weight_avg7 }))}
-                />
-              ) : (
-                <EmptyState icon={Scale} title={t.weight.weigh_ins ? "Only 1 weigh-in in this range" : "No weigh-ins in this range"}>
-                  {t.weight.last ? `${fmtNumber(t.weight.last.kg, 1)} kg on ${fmtDateShort(t.weight.last.date)}. ` : ""}A trend needs at least two.
-                </EmptyState>
-              )}
-            </Card>
           </div>
 
-          <Card title="Weight log">
+          <details className="card rounded-2xl p-5">
+            <summary className="cursor-pointer text-sm font-medium text-ink">Weight log</summary>
+            <div className="mt-4">
             <p className="mb-3 text-xs text-ink-2">
               Every day in the range, newest first. Change is since the previous weigh-in in this range. A day with no weigh-in
               has an Add link that opens that day so you can log it.
@@ -195,9 +213,12 @@ async function TrendsView({ searchParams }: { searchParams: PageProps<"/trends">
                 </table>
               </div>
             )}
-          </Card>
+            </div>
+          </details>
 
-          <Card title="Weekly averages">
+          <details className="card rounded-2xl p-5">
+            <summary className="cursor-pointer text-sm font-medium text-ink">Weekly averages</summary>
+            <div className="mt-4">
             <p className="mb-2 text-xs text-ink-2">
               Weeks run Monday to Sunday and show only the dates inside your range. (Nd) is how many days each average covers:
               only days where that nutrient is fully known.
@@ -237,7 +258,23 @@ async function TrendsView({ searchParams }: { searchParams: PageProps<"/trends">
                 </tbody>
               </table>
             </div>
-          </Card>
+            </div>
+          </details>
+
+          <details className="rounded-2xl px-1 text-sm text-ink-2">
+            <summary className="cursor-pointer font-medium text-ink-2 hover:text-ink">How we calculate this</summary>
+            <div className="mt-2 max-w-3xl space-y-2">
+              <p>
+                Weight pace is the change in your 7-day average weight, spread over the weeks between its first and last value in
+                this range. The goal is the goal weight in your current targets.
+              </p>
+              <p>
+                Each nutrient is judged only on days where it is fully known and a target exists; a day missing one nutrient
+                (say fiber) still counts for the others. Unknown days are left out rather than guessed. Calories count as on target
+                within ±10%; protein and steps count as met at 90% or more.
+              </p>
+            </div>
+          </details>
         </>
       )}
     </div>

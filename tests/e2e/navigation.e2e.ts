@@ -87,7 +87,8 @@ describe.skipIf(!chromeAvailable)("Today and date navigation (real browser)", ()
 
     await page.goBack();
     await page.waitForURL(`${server.url}/?date=${yesterday}`);
-    expect(await dayState(page)).toMatchObject({ date: yesterday, meals: ["YESTERDAY-MEAL"] });
+    // Back restores the URL first and the content right after; wait for them to agree (a stuck page still fails).
+    await expect.poll(async () => dayState(page), { timeout: 10_000 }).toMatchObject({ date: yesterday, meals: ["YESTERDAY-MEAL"] });
     await page.close();
   });
 });
@@ -139,10 +140,12 @@ describe.skipIf(!chromeAvailable)("Mobile layout (real browser)", () => {
         const m = await page.evaluate(() => {
           const nav = document.querySelector('nav[aria-label="Main"].fixed')!.getBoundingClientRect();
           const main = document.querySelector("main")!;
-          const last = [...main.querySelectorAll("*")].filter((e) => (e as HTMLElement).offsetParent !== null).at(-1)!;
+          // Content of a closed <details> is not displayed (only its summary is).
+          const shown = (e: Element) => !(e.closest("details:not([open])") && !e.closest("summary"));
+          const last = [...main.querySelectorAll("*")].filter((e) => (e as HTMLElement).offsetParent !== null && shown(e)).at(-1)!;
           const widest = Math.max(
             ...[...document.querySelectorAll("body *")]
-              .filter((e) => !e.closest(".overflow-auto, .overflow-x-auto"))
+              .filter((e) => !e.closest(".overflow-auto, .overflow-x-auto") && shown(e))
               .map((e) => e.getBoundingClientRect().right),
           );
           return { lastBottom: last.getBoundingClientRect().bottom, navTop: nav.top, overflow: Math.ceil(widest) - window.innerWidth };

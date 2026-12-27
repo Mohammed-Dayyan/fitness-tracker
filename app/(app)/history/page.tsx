@@ -3,9 +3,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { CalendarDays, ChevronLeft, ChevronRight, ChevronRightIcon } from "lucide-react";
 import { VerdictBadge } from "@/components/dashboard";
-import { StatusStrip } from "@/components/status-strip";
+import { HistoryCalendar } from "@/components/history-calendar";
 import { DayWatcher } from "@/components/day-watcher";
-import { Card, EmptyState, KpiStrip, PageHeader, PageSkeleton, StatTile } from "@/components/ui";
+import { Card, EmptyState, PageHeader, PageSkeleton } from "@/components/ui";
 import { requireOwner } from "@/lib/server/auth/current-owner";
 import { getDayContext } from "@/lib/server/day";
 import { getHistory, resolveHistoryRange, type HistoryDay } from "@/lib/server/history";
@@ -37,8 +37,6 @@ const training = (d: HistoryDay) => {
   return w + c === 0 ? "–" : [w ? `${w} workout${w > 1 ? "s" : ""}` : null, c ? `${c} cardio` : null].filter(Boolean).join(", ");
 };
 // Partial only for the figure shown: missing fiber doesn't make the calories partial.
-// The per-measure strip is only meaningful on days that have a status and targets.
-const showStrip = (d: HistoryDay) => d.verdict.targetsSet && d.verdict.status !== "no_data" && d.verdict.status !== "future";
 const partial = (d: HistoryDay) => d.summary.food.entries > 0 && d.summary.food.missing.calories > 0;
 
 async function History({ searchParams }: { searchParams: PageProps<"/history">["searchParams"] }) {
@@ -89,123 +87,83 @@ async function History({ searchParams }: { searchParams: PageProps<"/history">["
         }
       />
 
-      <form action="/history" method="get" className="flex flex-wrap items-end gap-2">
-        <div>
-          <label htmlFor="h-from" className="block text-xs text-ink-2">From</label>
-          <input id="h-from" name="from" type="date" defaultValue={range.from} max={ctx.today} required className="h-9 rounded-[10px] border border-line bg-surface px-2 text-sm text-ink" />
-        </div>
-        <div>
-          <label htmlFor="h-to" className="block text-xs text-ink-2">To</label>
-          <input id="h-to" name="to" type="date" defaultValue={range.to} max={ctx.today} required className="h-9 rounded-[10px] border border-line bg-surface px-2 text-sm text-ink" />
-        </div>
-        {showAll && <input type="hidden" name="all" value="1" />}
-        <button type="submit" className="h-9 rounded-[10px] bg-surface-2 px-3 text-sm font-medium text-ink hover:opacity-80">
-          Show range
-        </button>
-        <Link href={toggleHref} className="ml-auto h-9 rounded-[10px] px-3 text-sm leading-9 font-medium text-ink-2 hover:text-ink">
-          {showAll ? "Show logged days only" : "Show all dates"}
-        </Link>
-      </form>
+      <details open={range.kind === "range"}>
+        <summary className="cursor-pointer text-sm font-medium text-ink-2 hover:text-ink">Custom range</summary>
+        <form action="/history" method="get" className="mt-3 flex flex-wrap items-end gap-2">
+          <div>
+            <label htmlFor="h-from" className="block text-xs text-ink-2">From</label>
+            <input id="h-from" name="from" type="date" defaultValue={range.from} max={ctx.today} required className="h-9 rounded-[10px] border border-line bg-surface px-2 text-sm text-ink" />
+          </div>
+          <div>
+            <label htmlFor="h-to" className="block text-xs text-ink-2">To</label>
+            <input id="h-to" name="to" type="date" defaultValue={range.to} max={ctx.today} required className="h-9 rounded-[10px] border border-line bg-surface px-2 text-sm text-ink" />
+          </div>
+          {showAll && <input type="hidden" name="all" value="1" />}
+          <button type="submit" className="h-9 rounded-[10px] bg-surface-2 px-3 text-sm font-medium text-ink hover:opacity-80">
+            Show range
+          </button>
+        </form>
+      </details>
       {error && (
         <p role="alert" className="rounded-lg bg-surface-2 px-3 py-2 text-sm text-ink-2">
           {error}
         </p>
       )}
 
-      <KpiStrip className="grid-cols-2 md:grid-cols-4">
-        <StatTile label="Days with records" value={`${view.loggedDays} / ${view.totalDays}`} sub="food, training, steps, weight or notes" />
-        <StatTile
-          label="Avg calories"
-         
-          value={view.avgCalories == null ? "–" : fmtNumber(view.avgCalories)}
-          sub={view.calorieDays ? `over ${view.calorieDays} day${view.calorieDays > 1 ? "s" : ""} with exact calories` : "no days with exact calories"}
-        />
-        <StatTile label="Training sessions" value={view.sessions} sub="workouts + cardio" />
-        <StatTile label="Avg steps" value={view.avgSteps == null ? "–" : fmtNumber(view.avgSteps)} sub={view.stepDays ? `over ${view.stepDays} day${view.stepDays > 1 ? "s" : ""} with steps` : "no steps recorded"} />
-      </KpiStrip>
+      {range.kind === "month" && view.totalDays > 0 && (
+        <Card>
+          <HistoryCalendar days={view.allDays} today={ctx.today} />
+        </Card>
+      )}
+
+      {view.totalDays > 0 && (
+        <p className="tabular text-sm text-ink-2" data-testid="history-summary">
+          {[
+            `Logged ${view.loggedDays} of ${view.totalDays} days`,
+            judged > 0 ? `all targets met on ${onTarget} of ${judged} ${judged === 1 ? "day" : "days"}` : null,
+            view.avgCalories != null ? `${fmtNumber(view.avgCalories)} kcal a day on average` : null,
+            view.sessions ? `${view.sessions} training ${view.sessions === 1 ? "session" : "sessions"}` : null,
+            view.avgSteps != null ? `${fmtNumber(view.avgSteps)} steps a day` : null,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+        </p>
+      )}
 
       <Card
         title={showAll ? "All dates" : "Logged days"}
         action={
-          judged > 0 ? (
-            <span className="tabular text-xs text-ink-2">
-              {onTarget} of {judged} judged {judged === 1 ? "day" : "days"} on target
-            </span>
-          ) : undefined
+          <Link href={toggleHref} className="text-xs font-medium text-ink-2 hover:text-ink">
+            {showAll ? "Show logged days only" : "Show all dates"}
+          </Link>
         }
       >
         {view.totalDays === 0 ? (
           <EmptyState icon={CalendarDays} title="This period hasn't started yet" />
         ) : view.days.length === 0 ? (
           <EmptyState icon={CalendarDays} title={`Nothing logged in ${title}`}>
-            Log today on the <Link href="/" className="font-medium underline">Today</Link> page, or import history on the{" "}
-            <Link href="/data" className="font-medium underline">Data</Link> page.
+            Type what you ate on the <Link href="/" className="font-medium underline">Today</Link> page, or import history from{" "}
+            <Link href="/data" className="font-medium underline">Import &amp; export</Link>.
           </EmptyState>
         ) : (
-          <>
-            {/* Wider screens: a table. */}
-            <table className="tabular hidden w-full text-left text-sm md:table">
-              <caption className="sr-only">{showAll ? "Every date in the period" : "Days with records"}, newest first</caption>
-              <thead className="text-xs text-ink-2">
-                <tr className="border-b border-line">
-                  <th scope="col" className="sticky top-0 bg-[var(--card-bg)] py-2 pr-2 font-medium">Date</th>
-                  <th scope="col" className="sticky top-0 bg-[var(--card-bg)] px-2 py-2 font-medium">Status</th>
-                  <th scope="col" className="sticky top-0 bg-[var(--card-bg)] px-2 py-2 text-right font-medium">Calories</th>
-                  <th scope="col" className="sticky top-0 bg-[var(--card-bg)] px-2 py-2 text-right font-medium">Protein</th>
-                  <th scope="col" className="sticky top-0 bg-[var(--card-bg)] px-2 py-2 text-right font-medium">Training</th>
-                  <th scope="col" className="sticky top-0 bg-[var(--card-bg)] py-2 pl-2 text-right font-medium">Steps</th>
-                </tr>
-              </thead>
-              <tbody>
-                {view.days.map((d) => (
-                  <tr key={d.summary.date} className={`relative border-b border-line last:border-0 hover:bg-surface-2 focus-within:bg-surface-2 ${d.summary.has_data ? "" : "text-muted"}`}>
-                    <th scope="row" className="py-2 pr-2 font-medium">
-                      <Link href={`/?date=${d.summary.date}`} className="text-ink hover:underline after:absolute after:inset-0 after:content-['']">
-                        {fmtDateMedium(d.summary.date)}
-                      </Link>
-                    </th>
-                    <td className="px-2 py-2">
-                      <div className="flex flex-col items-start gap-1">
-                        <VerdictBadge status={d.verdict.status} />
-                        {showStrip(d) && <StatusStrip checks={d.verdict.checks} />}
-                      </div>
-                    </td>
-                    <td className="px-2 py-2 text-right">
-                      {calories(d)}
-                      {partial(d) && <span className="ml-1 text-xs text-ink-2">(partial)</span>}
-                    </td>
-                    <td className="px-2 py-2 text-right">{protein(d)}</td>
-                    <td className="px-2 py-2 text-right">{training(d)}</td>
-                    <td className="py-2 pl-2 text-right">{fmtNumber(d.summary.steps)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-
-            {/* Phones: compact cards, no sideways scrolling. */}
-            <ul className="divide-y divide-line md:hidden">
+            <ul className="divide-y divide-line" aria-label={showAll ? "Every date in the period, newest first" : "Days with records, newest first"}>
               {view.days.map((d) => {
                 const facts = [
                   d.summary.food.entries ? `${calories(d)} kcal${partial(d) ? " (partial)" : ""}` : null,
-                  protein(d) !== "–" ? `P ${protein(d)}` : null,
+                  protein(d) !== "–" ? `${protein(d)} protein` : null,
                   training(d) !== "–" ? training(d) : null,
                   d.summary.steps != null ? `${fmtNumber(d.summary.steps)} steps` : null,
                   d.summary.weight_kg != null ? `${fmtNumber(d.summary.weight_kg, 1)} kg` : null,
                 ].filter(Boolean);
                 return (
                   <li key={d.summary.date}>
-                    <Link href={`/?date=${d.summary.date}`} className="flex items-center gap-3 py-3">
+                    <Link href={`/?date=${d.summary.date}`} className={`flex items-center gap-3 py-3 hover:bg-surface-2 ${d.summary.has_data ? "" : "text-muted"}`}>
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="font-medium text-ink">{fmtDateMedium(d.summary.date)}</span>
                           <VerdictBadge status={d.verdict.status} />
                         </div>
                         <p className="tabular mt-0.5 text-sm text-ink-2">{facts.length ? facts.join(" · ") : "Nothing logged"}</p>
-                        {showStrip(d) && (
-                          <div className="mt-1.5">
-                            <StatusStrip checks={d.verdict.checks} />
-                          </div>
-                        )}
                       </div>
                       <ChevronRightIcon aria-hidden className="size-4 shrink-0 text-muted" />
                     </Link>
@@ -213,7 +171,6 @@ async function History({ searchParams }: { searchParams: PageProps<"/history">["
                 );
               })}
             </ul>
-          </>
         )}
       </Card>
     </div>
