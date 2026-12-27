@@ -28,6 +28,8 @@ model Owner {
   passwordChangedAt DateTime?
   // Null until the owner proves they control the address.
   emailVerifiedAt   DateTime?
+  // Google account ID ("sub" claim) once the owner has signed in with Google.
+  googleSub         String?   @unique
   createdAt         DateTime  @default(now())
 
   profile          Profile?
