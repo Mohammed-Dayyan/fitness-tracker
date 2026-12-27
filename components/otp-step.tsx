@@ -26,6 +26,8 @@ export function OtpStep({
   intro,
   onStartOver,
   startOverLabel,
+  resendUrl = "/api/auth/resend-verification",
+  codeLabel = "Confirmation code",
 }: {
   email: string;
   initial: Timing;
@@ -35,6 +37,9 @@ export function OtpStep({
   /** Lets the person go back and fix a mistyped address. */
   onStartOver: () => void;
   startOverLabel: string;
+  /** Where "Resend code" posts { email }. */
+  resendUrl?: string;
+  codeLabel?: string;
 }) {
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -88,7 +93,7 @@ export function OtpStep({
     setError(null);
     setNotice(null);
     try {
-      const res = await fetch("/api/auth/resend-verification", {
+      const res = await fetch(resendUrl, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email }),
@@ -142,7 +147,7 @@ export function OtpStep({
 
       <div>
         <label htmlFor="otp" className="block text-[13px] font-medium text-ink-2">
-          Confirmation code
+          {codeLabel}
         </label>
         <div className="relative mt-1.5">
           <div className="grid grid-cols-6 gap-2" aria-hidden>
@@ -195,6 +200,7 @@ export function OtpStep({
             )}
           </span>
         </p>
+        <p className="mt-1 text-[13px] text-muted">Not in your inbox? Check Spam or Promotions.</p>
       </div>
 
       {error && <FormError>{error}</FormError>}

@@ -15,8 +15,9 @@ protections aim to make sure that:
 
 - Argon2id (`@node-rs/argon2`) with OWASP parameters: 19 MiB memory, 2
   iterations, 1 lane. Length 8–128 characters (no other composition rules).
-- Set at sign-up (`/register`) or by an administrator
-  (`npm run set-password -- <email>`).
+- Optional: the default sign-in is an emailed code, so most accounts have no
+  password. One can be set by an administrator (`npm run set-password -- <email>`)
+  or through the API sign-up (`/api/auth/register`).
 - Sign-in spends the same hashing effort whether or not the account exists, and
   returns one generic error message. Sign-up gives the same reply for a taken
   address as for a new one.
@@ -53,8 +54,10 @@ protections aim to make sure that:
 
 ## Email confirmation
 
-- Sign-up creates the account unconfirmed; sign-in is refused until a 6-digit
-  code from the inbox is entered. Codes come from the OS CSPRNG, last 10 minutes
+- **Passwordless sign-in:** `/api/auth/email-code` emails a 6-digit code to any
+  address; a new address gets an unconfirmed account with no password. The code
+  confirms a new address and signs in an existing one, so the inbox is the
+  credential. Sign-in with a password is refused until the address is confirmed. Codes come from the OS CSPRNG, last 10 minutes
   and are single use.
 - Only a keyed hash is stored (HMAC-SHA256 with the server secret, bound to the
   account). A plain hash of one million possibilities would fall in milliseconds
@@ -63,10 +66,9 @@ protections aim to make sure that:
   atomically *before* comparing, so parallel requests cannot get more), 10
   submissions per address and 20 per client per 15 minutes, and a new code needs
   60 seconds and counts toward 3 per 15 minutes. Every failure looks the same.
-- **Pre-registration:** signing up again with an unconfirmed address replaces the
-  stored password, so someone who registered another person's address first
-  cannot keep their password. A narrow window remains if they register again
-  between the owner's sign-up and the owner entering the code.
+- **Pre-registration:** an account is only usable after a code sent to its inbox
+  is entered. (The API password sign-up also replaces the stored password when
+  the same unconfirmed address signs up again, so a squatter cannot keep theirs.)
 - **No enumeration:** a new, unconfirmed and confirmed address get the same reply
   at the same speed, because everything that depends on the account runs after
   the response. Refusals are keyed on the address, not on whether it exists.

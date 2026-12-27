@@ -33,7 +33,7 @@ async function newContext(opts: { locale?: string } = {}): Promise<BrowserContex
 }
 
 async function signIn(page: Page, base = server.url) {
-  await page.goto(`${base}/login`);
+  await page.goto(`${base}/login?with=password`);
   await page.fill("#email", EMAIL);
   await page.fill("#password", PASSWORD);
   await page.click("button[type=submit]");
@@ -97,7 +97,7 @@ describe.skipIf(!chromeAvailable)("audit fixes in a real browser", () => {
     await ready(page);
     await page.waitForTimeout(500);
     expect(new URL(page.url()).pathname).toBe("/login");
-    await page.locator("#password").waitFor();
+    await page.locator("#email").waitFor(); // the sign-in form, not a signed-in page
     await ctx.close();
   });
 

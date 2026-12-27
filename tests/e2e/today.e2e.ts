@@ -10,7 +10,7 @@ let server: Awaited<ReturnType<typeof startServer>>;
 const SHOTS = process.env.SHOTS_DIR;
 
 async function signIn(page: Page) {
-  await page.goto(`${server.url}/login`);
+  await page.goto(`${server.url}/login?with=password`);
   await page.fill("#email", EMAIL);
   await page.fill("#password", PASSWORD);
   await page.click("button[type=submit]");

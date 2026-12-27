@@ -5,18 +5,15 @@ import { CHROME, chromeAvailable, startServer } from "./server";
 
 let browser: Browser;
 let server: Awaited<ReturnType<typeof startServer>>;
-const PASSWORD = "a long enough password";
 
 const newContext = (): Promise<BrowserContext> =>
   browser.newContext({ viewport: { width: 1100, height: 900 }, permissions: ["clipboard-read", "clipboard-write"] });
 
-/** Fills the sign-up form and waits for the code screen. */
-async function signUp(page: Page, email: string) {
-  await page.goto(`${server.url}/register`, { waitUntil: "networkidle" });
+/** Asks for a code by email (no password) and waits for the code screen. */
+async function signUp(page: Page, email: string, path = "/register") {
+  await page.goto(`${server.url}${path}`, { waitUntil: "networkidle" });
   await page.fill("#email", email);
-  await page.fill("#password", PASSWORD);
-  await page.fill("#confirm", PASSWORD);
-  await page.getByRole("button", { name: /create account/i }).click();
+  await page.getByRole("button", { name: "Continue with email" }).click();
   await page.locator("#otp").waitFor({ timeout: 10_000 });
 }
 
@@ -71,50 +68,45 @@ describe.skipIf(!chromeAvailable)("the code screen, in a real browser", () => {
   it("lets the person go back and fix a mistyped address", async () => {
     const page = await (await newContext()).newPage();
     await signUp(page, "typo@gmial.com");
-    await page.getByText("Step 2 of 2").waitFor({ state: "visible", timeout: 5000 });
     await page.getByRole("button", { name: /wrong email/i }).click();
-
-    await page.getByText("Step 1 of 2").waitFor({ state: "visible", timeout: 5000 });
+    await page.locator("#email").waitFor();
     expect(await page.inputValue("#email")).toBe("typo@gmial.com"); // nothing to retype
-    expect(await page.inputValue("#password")).toBe(PASSWORD);
     await page.fill("#email", "typo@gmail.com");
-    await page.getByRole("button", { name: /create account/i }).click();
+    await page.getByRole("button", { name: "Continue with email" }).click();
     await page.locator("#otp").waitFor();
     await page.getByText("typo@gmail.com", { exact: true }).waitFor({ state: "visible", timeout: 5000 });
     await page.keyboard.type(await readOtp("typo@gmail.com"));
     await page.waitForURL(`${server.url}/`);
   });
 
-  it("sign-in then 'Create an account' for the same unconfirmed address shows the code screen, not an error", async () => {
-    // Someone signed up earlier and never confirmed.
+  it("asking again within the minute (sign-up, then sign-in) shows the code screen for the code already sent", async () => {
     const first = await (await newContext()).newPage();
     await signUp(first, "again@example.com");
     await readOtp("again@example.com");
     await first.context().close();
 
-    // They try to sign in: the code screen, with a code that was just sent.
     const page = await (await newContext()).newPage();
-    await page.goto(`${server.url}/login`, { waitUntil: "networkidle" });
-    await page.fill("#email", "again@example.com");
-    await page.fill("#password", PASSWORD);
-    await page.click("button[type=submit]");
-    await page.locator("#otp").waitFor();
-    await page.getByText(/Code expires in/).waitFor({ state: "visible", timeout: 5000 });
-
-    // "Back to sign in" works, and so does going to Create an account straight away.
-    await page.getByRole("button", { name: /back to sign in/i }).click();
-    await page.getByRole("heading", { name: "Welcome back" }).waitFor({ state: "visible", timeout: 5000 });
-    await page.getByRole("link", { name: "Create an account" }).click();
-    await page.waitForURL(`${server.url}/register`);
-    await page.fill("#email", "again@example.com");
-    await page.fill("#password", PASSWORD);
-    await page.fill("#confirm", PASSWORD);
-    await page.getByRole("button", { name: /create account/i }).click();
-
-    await page.locator("#otp").waitFor({ timeout: 10_000 });
+    await signUp(page, "again@example.com", "/login");
     await page.getByText(/A code was sent a moment ago/).waitFor({ state: "visible", timeout: 5000 });
     expect(await page.getByText(/wait before asking/i).count()).toBe(0); // no error
     await page.keyboard.type(await readOtp("again@example.com"));
+    await page.waitForURL(`${server.url}/`);
+  });
+
+  it("an existing account signs in with a code and no password", async () => {
+    const page = await (await newContext()).newPage();
+    await signUp(page, "returning@example.com");
+    await page.keyboard.type(await readOtp("returning@example.com"));
+    await page.waitForURL(`${server.url}/`);
+    await page.context().clearCookies();
+
+    await page.goto(`${server.url}/login`, { waitUntil: "networkidle" });
+    await page.getByRole("heading", { name: "Welcome back" }).waitFor();
+    expect(await page.locator("#password").count()).toBe(0); // no password on the default screen
+    await page.fill("#email", "returning@example.com");
+    await page.getByRole("button", { name: "Continue with email" }).click();
+    await page.locator("#otp").waitFor();
+    await page.keyboard.type(await readOtp("returning@example.com"));
     await page.waitForURL(`${server.url}/`);
   });
 });

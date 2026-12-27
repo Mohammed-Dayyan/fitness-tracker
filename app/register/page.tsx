@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { AuthShell } from "@/components/auth-shell";
 import { redirectIfSignedIn } from "@/lib/server/auth/current-owner";
-import { RegisterForm } from "./register-form";
+import { EmailSignIn } from "@/components/email-sign-in";
 
 export const metadata: Metadata = { title: "Create account" };
 
@@ -15,7 +15,9 @@ export default function RegisterPage({ searchParams }: PageProps<"/register">) {
       <Suspense>
         <FromDemoNote searchParams={searchParams} />
       </Suspense>
-      <RegisterForm />
+      <Suspense>
+        <EmailSignIn title="Create your account" subtitle="Track food, workouts and weight against your own targets." />
+      </Suspense>
     </AuthShell>
   );
 }

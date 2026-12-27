@@ -6,8 +6,8 @@ JSON here. The app validates and previews every import before saving anything,
 then derives every total, verdict and chart from the stored records.
 
 **Stack:** Next.js 16 (App Router, Cache Components), TypeScript, PostgreSQL,
-Prisma 7, Zod, Recharts, Tailwind CSS 4. Authentication is built in: open sign-up with
-email confirmation by 6-digit code (SMTP), Argon2id passwords, short-lived JWT access tokens and
+Prisma 7, Zod, Recharts, Tailwind CSS 4. Authentication is built in: passwordless sign-up and
+sign-in by 6-digit emailed code (SMTP), optional Argon2id passwords, short-lived JWT access tokens and
 rotating refresh tokens in HttpOnly cookies. Supabase Auth is not used.
 
 ## Quick start (local)

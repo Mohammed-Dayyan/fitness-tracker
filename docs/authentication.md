@@ -35,14 +35,25 @@ SMTP_PASSWORD="xxxx xxxx xxxx xxxx"                   # a Google App Password
 - Changing `JWT_ACCESS_SECRET` invalidates every access token; browsers just
   fetch a new one with their refresh token.
 
-## Signing up
+## Signing up and signing in (no password)
 
-1. `/register` (step 1 of 2): email, password, confirmation. `8–128 characters`
-   is shown under the password and turns green when met; the button stays disabled
-   until it is met and both passwords match.
-2. Step 2 of 2: the page switches to **Check your email**, with six code cells. The server has stored the
-   account as **unconfirmed** and emailed the code.
-3. A correct code confirms the address **and signs the person in**.
+The default way in is an emailed code. `/login` and `/register` show the same
+two steps; only the heading differs.
+
+1. **Email.** Type an address and select **Continue with email**
+   (`POST /api/auth/email-code`).
+   - A **new** address gets an account with no password, stored as
+     **unconfirmed**, and a *confirmation* code.
+   - An **existing** account gets a *sign-in* code ("Your sign-in code").
+   - The reply and its timing are the same for both, so the form can't be used
+     to find out who has an account.
+2. **Check your email.** Enter the 6-digit code (one field: typing, pasting
+   `123 456` and the phone's code suggestion all work). A correct code confirms a
+   new address **and signs the person in** (`POST /api/auth/verify-email`).
+
+Accounts that have a password can still use it: **Sign in with a password
+instead** opens `/login?with=password`. An emailed code also works for them; it
+changes nothing about the account.
 
 Timers on the code screen:
 
@@ -51,7 +62,7 @@ Timers on the code screen:
 | Code lifetime | 10 minutes (counted down on screen) |
 | Resend | Not before 60 seconds after the last code (counted down on the button) |
 | Codes per address | 3 per 15 minutes. After the third, the button shows the time left until another is allowed |
-| Gap, seen from sign-up | Signing up (or in) again within a minute of a code is **not an error**: the code screen opens with "A code was sent a moment ago", the earlier code stays valid, and the password just typed is the one that counts. It still counts against the per-client limit |
+| Gap | Asking again within a minute of a code is **not an error**: the code screen opens with "A code was sent a moment ago" and the earlier code stays valid. It still counts against the per-client limit |
 | Wrong guesses | 5 per code, then it is burned and a new one is needed |
 | Code submissions | 10 per address and 20 per client IP per 15 minutes; the wait is shown |
 
@@ -60,19 +71,15 @@ Details worth knowing:
 - A new code replaces the old one. Codes are stored only as an HMAC (keyed with
   the server secret and bound to the account), so a database copy cannot reveal
   them.
-- Signing up with an address that already has a **confirmed** account gives the
-  same reply and takes the same time as a new one, changes nothing, and emails the
-  owner "you already have an account" instead of a code.
-- Signing up again with an **unconfirmed** address replaces the stored password
-  with the new one and sends a fresh code. Someone who pre-registered another
-  person's address therefore cannot keep their password once the real owner signs
-  up.
-- Trying to sign in before confirming (with the right password) sends a fresh
+- Nobody can take over an address by signing up first: an account only becomes
+  usable once someone enters a code sent to that inbox.
+- The older password sign-up (`POST /api/auth/register`) still works for API
+  clients; the app no longer shows it.
+- Trying to sign in with a password before confirming (with the right password) sends a fresh
   code and opens the same code screen, showing how long the code really has
   left. A correct password never counts as a failed sign-in, and confirming the
   address clears any earlier failed sign-ins for it.
-- **Wrong email?** The code screen has a link back (to the form with everything
-  still filled in, or to sign-in).
+- **Wrong email? Change it** goes back to the email step with the address still filled in.
 - A pasted code may contain spaces, dashes or text (`123 456`): only the digits are used.
 - Accounts still unconfirmed after **24 hours** are deleted automatically (with
   their profile and code), as part of the same cleanup that runs on auth
@@ -87,7 +94,7 @@ ticks it when it is met; the server checks the same rule
 
 ## Signing in and out
 
-- **Sign in** at `/login` with email and password. A wrong password and an
+- **Sign in with a password** at `/login?with=password`. A wrong password and an
   unknown email give the same message, `Invalid email or password.`, and cost the
   same hashing time. Email addresses are case-insensitive.
 - **Sign out** deletes the whole refresh-token family on the server and clears
@@ -161,5 +168,6 @@ self-service password reset yet.
 
 ## Forgotten password
 
-There is no email reset. An administrator with database access runs
-`npm run set-password -- <email>` for that account.
+Not a problem any more: sign in with an emailed code from `/login`. To set a new
+password, an administrator with database access runs
+`npm run set-password -- <email>`.
